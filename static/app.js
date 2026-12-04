@@ -38,6 +38,10 @@ function clearReview() {
   download.hidden = true;
 }
 
+function revealReview() {
+  if (matchMedia("(max-width: 730px)").matches) byId("review-title").scrollIntoView({ block: "nearest" });
+}
+
 function showLines() {
   const selected = orders.find((order) => order.invoice === invoice.value);
   line.replaceChildren(new Option("Select item", ""));
@@ -104,9 +108,12 @@ form.addEventListener("submit", async (event) => {
       return row;
     }));
     byId("review-body").hidden = false;
-    if (matchMedia("(max-width: 730px)").matches) byId("review-title").scrollIntoView({ block: "nearest" });
+    revealReview();
   } catch (error) {
-    if (revision === submittedRevision) status(error.message, "error");
+    if (revision === submittedRevision) {
+      status(error.message, "error");
+      revealReview();
+    }
   } finally {
     button.disabled = false;
   }

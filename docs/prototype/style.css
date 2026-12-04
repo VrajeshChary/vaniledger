@@ -56,7 +56,7 @@ button:disabled { opacity: .55; cursor: wait; }
 label { display: grid; color: var(--muted); gap: 4px; font-size: 13px; font-weight: 650; min-width: 0; }
 select, input { background: white; border-radius: 7px; border: 1px solid #cdded3; min-width: 0; padding: 8px; color: var(--ink); }
 :focus-visible { outline: 3px solid #7cab90; outline-offset: 2px; }
-.review { min-height: 176px; }
+.review { min-height: 176px; position: sticky; top: 16px; }
 .status { padding: 12px; background: #f1f5f1; border-radius: 8px; color: var(--muted); }
 .status.ok { background: #e7f3e9; color: #1a5034; }
 .status.warn { background: #fff3da; color: #65420d; }
@@ -75,6 +75,7 @@ dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 730px) {
   .shell { width: calc(100% - 26px); }
   .workspace { grid-template-columns: 1fr; }
+  .review { position: static; }
   .top-inner { gap: 10px; min-height: 62px; }
   nav { display: none; }
   .intro { padding-top: 24px; }
