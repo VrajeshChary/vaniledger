@@ -1,0 +1,85 @@
+{
+  "orders": [
+    {
+      "invoice": "8812",
+      "vendor": "Sharma Traders",
+      "lines": [
+        {
+          "sku": "RICE-5KG",
+          "name": "Sona Masoori rice, 5 kg",
+          "batch": "402",
+          "ordered": 50
+        },
+        {
+          "sku": "OIL-1L",
+          "name": "Sunflower oil, 1 L",
+          "batch": "215",
+          "ordered": 36
+        }
+      ]
+    },
+    {
+      "invoice": "8840",
+      "vendor": "Deccan Supplies",
+      "lines": [
+        {
+          "sku": "SOAP-CASE",
+          "name": "Bath soap case",
+          "batch": "517",
+          "ordered": 24
+        }
+      ]
+    }
+  ],
+  "catalog": {
+    "8812": {
+      "vendor": "Sharma Traders",
+      "lines": {
+        "RICE-5KG": {
+          "name": "Sona Masoori rice, 5 kg",
+          "batch": "402",
+          "ordered": 50,
+          "price": 12500,
+          "gst": 5
+        },
+        "OIL-1L": {
+          "name": "Sunflower oil, 1 L",
+          "batch": "215",
+          "ordered": 36,
+          "price": 9600,
+          "gst": 5
+        }
+      }
+    },
+    "8840": {
+      "vendor": "Deccan Supplies",
+      "lines": {
+        "SOAP-CASE": {
+          "name": "Bath soap case",
+          "batch": "517",
+          "ordered": 24,
+          "price": 42000,
+          "gst": 18
+        }
+      }
+    }
+  },
+  "samples": {
+    "damage": {
+      "invoice": "8812",
+      "sku": "RICE-5KG",
+      "batch": "402",
+      "quantity": 4,
+      "reason": "damage",
+      "transcript": "Sharma Traders invoice 8812. Rice batch 402 ke 4 boxes toot gaye."
+    },
+    "overflow": {
+      "invoice": "8812",
+      "sku": "RICE-5KG",
+      "batch": "402",
+      "quantity": 60,
+      "reason": "damage",
+      "transcript": "Sharma Traders invoice 8812. Rice batch 402 ke 60 boxes toot gaye."
+    }
+  }
+}

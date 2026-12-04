@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VaniLedger · Receiving desk</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./sample-backend.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body data-live="false">
+  <header class="top"><div class="shell top-inner">
+    <a class="brand" href="../" aria-label="VaniLedger home"><span class="mark" aria-hidden="true">▤</span> Vani<span>Ledger</span></a>
+    <nav aria-label="Workspace"><a href="#capture">Receiving desk</a><a href="#ledger">Claim ledger</a></nav>
+    <span class="mode">Browser sample</span>
+  </div></header>
+  <main class="shell" id="capture">
+    <div class="intro">
+      <p class="eyebrow"><a href="../">View the live Gemini walkthrough</a></p>
+      <h1>Delivery reconciliation</h1>
+      <p>Capture a discrepancy, verify it against the purchase order, and create a debit note.</p>
+    </div>
+    <div class="workspace">
+      <div class="stack">
+        <section class="card">
+          <div class="card-header"><h2>Receiving report</h2><span class="chip">Synthetic orders</span></div>
+          <p>Say the invoice, item, batch, and how many units were damaged or missing.</p>
+          <div class="voice-panel">
+            <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <strong>Try a sample voice report</strong>
+            <span>This browser-only sample uses preloaded transcripts and synthetic orders.</span>
+            
+          </div>
+          <div class="sample-buttons"><button type="button" data-sample="damage">Load 4 damaged boxes</button><button type="button" data-sample="overflow">Load quantity overflow</button></div>
+          <p id="transcript" class="transcript" hidden></p>
+        </section>
+        <section class="card">
+          <div class="card-header"><h2>Purchase-order match</h2></div>
+          <form id="claim-form">
+            <div class="fields">
+              <label>Supplier invoice<select id="invoice" name="invoice" required><option value="">Select invoice</option></select></label>
+              <label>Item and batch<select id="line" name="line" required><option value="">Select item</option></select></label>
+              <label>Affected units<input id="quantity" name="quantity" type="number" min="1" step="1" required placeholder="0"></label>
+              <label>Discrepancy<select id="reason" name="reason" required><option value="damage">Damaged</option><option value="shortage">Short shipment</option></select></label>
+            </div>
+            <button class="primary" type="submit" id="review-button">Verify and review</button>
+          </form>
+        </section>
+      </div>
+      <section class="card review" aria-labelledby="review-title">
+        <div class="card-header"><h2 id="review-title">Claim review</h2></div>
+        <div id="status" class="status" role="status" aria-live="polite">Load a sample or enter a discrepancy to begin.</div>
+        <div id="review-body" hidden>
+          <div class="claim-label"><strong id="item-name"></strong><span id="item-details"></span></div>
+          <dl id="breakdown"></dl>
+          <button type="button" class="primary full" id="confirm">Confirm and record claim</button>
+          <a class="primary full download" id="download" hidden>Download debit note PDF</a>
+        </div>
+      </section>
+    </div>
+    <section class="card ledger" id="ledger">
+      <div class="card-header"><h2>Claim ledger</h2><span class="chip" id="count">0 claims</span></div>
+      <p id="empty-ledger">Confirmed claims appear here for this browser session.</p>
+      <ul id="history" class="history"></ul>
+    </section>
+  </main>
+</body>
+</html>

@@ -11,6 +11,7 @@ let source = {};
 let revision = 0;
 
 async function api(path, options) {
+  if (globalThis.vaniSampleBackend) return globalThis.vaniSampleBackend.api(path, options);
   const response = await fetch(path, options);
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "The request could not be completed.");
@@ -139,7 +140,8 @@ async function refreshLedger() {
     const label = document.createElement("span");
     const pdf = document.createElement("a");
     label.textContent = `${claim.invoice} · ${claim.quantity} × ${claim.name} · ${money.format(claim.total / 100)}`;
-    pdf.href = `/api/claims/${id}/debit-note.pdf`;
+    pdf.href = globalThis.vaniSampleBackend?.pdfLink(id) || `/api/claims/${id}/debit-note.pdf`;
+    if (globalThis.vaniSampleBackend) pdf.download = "VaniLedger-debit-note.pdf";
     pdf.textContent = "Debit note PDF";
     item.append(label, pdf);
     return item;
@@ -150,6 +152,8 @@ const ready = api("/api/orders").then((items) => {
   orders = items;
   for (const order of orders) invoice.add(new Option(`${order.invoice} · ${order.vendor}`, order.invoice));
 });
+
+if (globalThis.vaniSampleBackend) download.download = "VaniLedger-debit-note.pdf";
 Promise.all([ready, refreshLedger()]).catch((error) => status(error.message, "error"));
 
 document.querySelectorAll("[data-sample]").forEach((button) => button.addEventListener("click", async () => {
