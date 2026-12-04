@@ -1,0 +1,29 @@
+# VaniLedger
+
+VaniLedger is a Build with Google Gemini prototype for wholesale receiving teams. A supervisor drafts a delivery discrepancy from speech or a sample transcript, checks it against a sample purchase order, and confirms the adjustment. The reviewer can then download a prototype debit note.
+
+## Run locally
+
+```console
+python -m pip install -r requirements.txt
+python app.py
+```
+
+Open http://127.0.0.1:8000. Start with **Load 4 damaged boxes**, choose **Verify and review**, then confirm the claim. The seeded invoice 8812 produces INR 500.00 taxable adjustment, INR 25.00 sample GST and INR 525.00 total. **Load quantity overflow** proposes 60 units against 50 ordered and should be blocked. A second draft for the same invoice line is rejected after a successful commit. Another browser profile gets a separate sample ledger.
+
+## Enable native Gemini audio
+
+Configure `VERTEX_PROJECT` and Application Default Credentials for Vertex AI. Optionally set `VERTEX_LOCATION` (default `global`) and `GEMINI_MODEL` (default `gemini-2.5-flash`). Alternatively the server accepts a `GEMINI_API_KEY` for the Gemini Developer API. Keep credentials server-side. Restart the app, then use **Start recording** or upload audio. The app uses a read-only purchase-order tool followed by a claim proposal tool. A supervisor can fill missing fields before verification. Use synthetic audio in this demo. The audio is sent to Gemini and the prototype stores a hash and transcript for the draft.
+
+## Ledger controls
+
+Python checks invoice, SKU, batch, reason and quantity. Purchase-order prices and tax rates determine the amount in integer paise. An explicit confirmation commits the claim and references its original draft evidence in one SQLite transaction. Retrying the same draft returns the original claim. The demo supports one discrepancy per invoice line per reviewer session, one line per claim, and sample orders from a fixed catalog. The PDF uses synthetic tax data and is marked for demonstration. No ERP connection is configured.
+
+Set `VANILEDGER_DB` to a writable SQLite path and `SESSION_SECRET` to a stable random value for a persistent single-instance deployment. Set `HTTPS_ONLY=1` when serving over HTTPS. For serverless deployment, set the database to a writable temporary path. An instance restart can reset the sample ledger on ephemeral hosting.
+
+## Tests
+
+```console
+python -m pip install pytest
+python -m pytest -q
+```
