@@ -4,5 +4,6 @@
 .pytest_cache
 instance
 tests
+docs
 .env
 .env.*
