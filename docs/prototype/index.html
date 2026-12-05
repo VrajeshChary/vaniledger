@@ -31,8 +31,21 @@
             <span>This browser-only sample uses preloaded transcripts and synthetic orders.</span>
             
           </div>
-          <div class="sample-buttons"><button type="button" data-sample="damage">Load 4 damaged boxes</button><button type="button" data-sample="overflow">Load quantity overflow</button></div>
+          <div class="sample-buttons" aria-label="Prepared examples">
+            <button type="button" data-sample="damage">Load 4 damaged boxes</button>
+            <button type="button" data-sample="shortage">Load short shipment</button>
+            <button type="button" data-sample="overflow">Load quantity overflow</button>
+          </div>
           <p id="transcript" class="transcript" hidden></p>
+          <details id="voice-trace" class="voice-trace" hidden>
+            <summary>Gemini tool activity</summary>
+            <dl>
+              <div><dt>Model</dt><dd id="trace-model"></dd></div>
+              <div><dt>Read-only order lookup</dt><dd id="trace-orders"></dd></div>
+              <div><dt>Proposed purchase-order line</dt><dd id="trace-match"></dd></div>
+              <div><dt>Gemini processing time</dt><dd id="trace-time"></dd></div>
+            </dl>
+          </details>
         </section>
         <section class="card">
           <div class="card-header"><h2>Purchase-order match</h2></div>
@@ -53,6 +66,7 @@
         <div id="review-body" hidden>
           <div class="claim-label"><strong id="item-name"></strong><span id="item-details"></span></div>
           <dl id="breakdown"></dl>
+          <p id="claim-source" class="claim-source" hidden></p>
           <button type="button" class="primary full" id="confirm">Confirm and record claim</button>
           <a class="primary full download" id="download" hidden>Download debit note PDF</a>
         </div>

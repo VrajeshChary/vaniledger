@@ -2,6 +2,14 @@
 
 VaniLedger is a Build with Google Gemini prototype for wholesale receiving teams. A supervisor drafts a delivery discrepancy from speech or a sample transcript, checks it against a sample purchase order, and confirms the adjustment. The reviewer can then download a prototype debit note.
 
+## Reviewer walkthrough
+
+Open the [live workspace](https://vaniledger.vercel.app/) and select **Run live audio example**. The bundled synthetic recording reports four damaged boxes of rice from invoice 8812, batch 402. The app sends the clip through the same Gemini endpoint as microphone and file uploads. Open **Gemini tool activity** to see the model, results from the read-only order lookup, line match, and measured Gemini processing time for that request.
+
+Verify the proposed adjustment, confirm it, and download the debit note. The expected total is INR 525.00. Reload to check that the approved claim persists in the current browser session. Select **Load quantity overflow** to verify that a 60-unit claim against a 50-unit order is blocked.
+
+**Load short shipment** opens three missing soap cases on invoice 8840. The catalog uses an 18% sample tax rate for that item, giving an INR 1,486.80 adjustment. The two examples use different invoice lines and can coexist in one reviewer ledger.
+
 ## Run locally
 
 ```console
@@ -14,6 +22,8 @@ Open http://127.0.0.1:8000. Start with **Load 4 damaged boxes**, choose **Verify
 ## Enable native Gemini audio
 
 Configure `VERTEX_PROJECT` and Application Default Credentials for Vertex AI. Optionally set `VERTEX_LOCATION` (default `global`) and `GEMINI_MODEL` (default `gemini-3.1-flash-lite`). Alternatively the server accepts a `GEMINI_API_KEY` for the Gemini Developer API. Keep credentials server-side. Restart the app, then use **Start recording** or upload audio. The app uses a read-only purchase-order tool followed by a claim proposal tool. A supervisor can fill missing fields before verification. Use synthetic audio in this demo. The audio is sent to Gemini and the prototype stores a hash and transcript for the draft.
+
+On Vercel, set `VERTEX_WORKLOAD_AUDIENCE` to use the deployment's OIDC identity for Gemini Enterprise Agent Platform. The Google Cloud project needs active billing or credits, the Agent Platform API, and prediction permission for that identity. `/health` reports which provider is configured. The current public demo uses the Gemini Developer API.
 
 ## Ledger controls
 
@@ -31,3 +41,5 @@ The public browser sample under `docs/prototype` uses the same interface and exp
 python -m pip install pytest
 python -m pytest -q
 ```
+
+The GitHub verification workflow checks claim validation, audio evidence isolation, retries, PDF generation, and the generated browser sample on pushes and pull requests. For a production release, stage with `vercel deploy --prod --skip-domain`, check the staged deployment, and promote only after the checks pass. Re-run the reviewer walkthrough on the public domain after promotion. Use `vercel rollback` if the public smoke check fails.

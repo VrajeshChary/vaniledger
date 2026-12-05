@@ -5,6 +5,8 @@ const line = byId("line");
 const confirm = byId("confirm");
 const download = byId("download");
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const sourceLabels = { gemini_audio: "Gemini audio", sample: "Prepared example", manual: "Manual entry" };
+const amendmentLabels = { invoice: "invoice", sku: "item", batch: "batch", quantity: "quantity", reason: "discrepancy" };
 let orders = [];
 let draftId;
 let source = {};
@@ -13,8 +15,8 @@ let revision = 0;
 async function api(path, options) {
   if (globalThis.vaniSampleBackend) return globalThis.vaniSampleBackend.api(path, options);
   const response = await fetch(path, options);
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "The request could not be completed.");
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data === null) throw new Error(data?.error || "The request could not be completed. Try again.");
   return data;
 }
 
@@ -50,7 +52,7 @@ function showLines() {
   }
 }
 
-function populate(fields, reference, label) {
+function populate(fields, reference, label, trace) {
   clearReview();
   source = reference;
   invoice.value = fields.invoice ?? "";
@@ -63,12 +65,25 @@ function populate(fields, reference, label) {
   const transcript = byId("transcript");
   transcript.textContent = fields.transcript ? `${label}\n“${fields.transcript}”` : "";
   transcript.hidden = !fields.transcript;
+  const evidence = byId("voice-trace");
+  evidence.hidden = !trace;
+  evidence.open = Boolean(trace);
+  if (trace) {
+    byId("trace-model").textContent = [trace.model, trace.provider].filter(Boolean).join(" · ");
+    byId("trace-orders").textContent = `${trace.purchase_orders} found`;
+    byId("trace-match").textContent = trace.matched_line ? "Matched" : "Needs selection";
+    byId("trace-time").textContent = `${(trace.elapsed_ms / 1000).toFixed(1)} s`;
+  }
   status(fields.question || "Check the fields, then select Verify and review.", fields.question ? "warn" : "");
 }
 
 form.addEventListener("change", (event) => {
   clearReview();
   if (event.target === invoice) showLines();
+  status("Verify the updated fields to review this claim.");
+});
+byId("quantity").addEventListener("input", () => {
+  clearReview();
   status("Verify the updated fields to review this claim.");
 });
 
@@ -107,6 +122,11 @@ form.addEventListener("submit", async (event) => {
       row.append(name, value);
       return row;
     }));
+    const sourceLine = byId("claim-source");
+    const amendments = draft.amended_fields?.map((field) => amendmentLabels[field]).filter(Boolean) || [];
+    sourceLine.textContent = [sourceLabels[draft.source], amendments.length ? `Edited in review: ${amendments.join(", ")}` : ""]
+      .filter(Boolean).join(" · ");
+    sourceLine.hidden = !sourceLine.textContent;
     byId("review-body").hidden = false;
     revealReview();
   } catch (error) {
@@ -142,15 +162,22 @@ async function refreshLedger() {
   const entries = await api("/api/claims");
   byId("count").textContent = `${entries.length} ${entries.length === 1 ? "claim" : "claims"}`;
   byId("empty-ledger").hidden = entries.length > 0;
-  byId("history").replaceChildren(...entries.map(({ id, claim }) => {
+  byId("history").replaceChildren(...entries.map(({ id, claim, evidence }) => {
     const item = document.createElement("li");
+    const description = document.createElement("div");
     const label = document.createElement("span");
     const pdf = document.createElement("a");
     label.textContent = `${claim.invoice} · ${claim.quantity} × ${claim.name} · ${money.format(claim.total / 100)}`;
     pdf.href = globalThis.vaniSampleBackend?.pdfLink(id) || `/api/claims/${id}/debit-note.pdf`;
     if (globalThis.vaniSampleBackend) pdf.download = "VaniLedger-debit-note.pdf";
     pdf.textContent = "Debit note PDF";
-    item.append(label, pdf);
+    description.append(label);
+    if (evidence?.source) {
+      const origin = document.createElement("small");
+      origin.textContent = sourceLabels[evidence.source] || "Receiving report";
+      description.append(origin);
+    }
+    item.append(description, pdf);
     return item;
   }));
 }
@@ -164,27 +191,38 @@ if (globalThis.vaniSampleBackend) download.download = "VaniLedger-debit-note.pdf
 Promise.all([ready, refreshLedger()]).catch((error) => status(error.message, "error"));
 
 document.querySelectorAll("[data-sample]").forEach((button) => button.addEventListener("click", async () => {
+  clearReview();
+  const requested = revision;
   try {
     await ready;
     const key = button.dataset.sample;
     const result = await api(`/api/samples/${key}`);
-    populate(result.fields, { sample: key }, "Sample transcript");
+    if (revision === requested) populate(result.fields, { sample: key }, "Sample transcript");
   } catch (error) {
-    status(error.message, "error");
+    if (revision === requested) status(error.message, "error");
   }
 }));
 
-async function sendAudio(file) {
+async function sendAudio(load, expectedRevision = revision) {
+  if (revision !== expectedRevision) return;
   clearReview();
+  const requested = revision;
   status("Gemini is extracting the report and looking up the purchase order.");
   try {
-    await ready;
+    const [, file] = await Promise.all([ready, load()]);
+    if (revision !== requested) return;
+    if (file.size > 4 * 1024 * 1024) throw new Error("Use an audio clip no larger than 4 MB.");
     const body = new FormData();
     body.append("audio", file);
     const result = await api("/api/voice", { method: "POST", body });
-    populate(result.fields, { audio_ref: result.audio_ref }, "Gemini transcript");
+    if (revision !== requested) return;
+    populate(result.fields, { audio_ref: result.audio_ref }, "Gemini transcript", result.trace);
+    revealReview();
   } catch (error) {
-    status(error.message, "error");
+    if (revision === requested) {
+      status(error.message, "error");
+      revealReview();
+    }
   }
 }
 
@@ -192,9 +230,22 @@ const record = byId("record");
 if (record) {
   let recorder;
   let timeout;
+  const example = byId("live-sample");
+  example.addEventListener("click", async () => {
+    example.disabled = true;
+    try {
+      await sendAudio(async () => {
+        const response = await fetch(example.dataset.audio);
+        if (!response.ok) throw new Error("The example audio could not load. Try recording or uploading a clip.");
+        return new File([await response.blob()], "receiving-report.mp3", { type: "audio/mpeg" });
+      });
+    } finally {
+      example.disabled = false;
+    }
+  });
   byId("audio").addEventListener("change", (event) => {
     const file = event.target.files[0];
-    if (file) sendAudio(file);
+    if (file) sendAudio(() => file);
     event.target.value = "";
   });
   record.addEventListener("click", async () => {
@@ -203,9 +254,15 @@ if (record) {
       return;
     }
     let stream;
+    clearReview();
+    const recording = revision;
     record.disabled = true;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (recording !== revision) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       recorder = new MediaRecorder(stream);
       const chunks = [];
       recorder.ondataavailable = (event) => chunks.push(event.data);
@@ -214,7 +271,7 @@ if (record) {
         stream.getTracks().forEach((track) => track.stop());
         record.textContent = "Start recording";
         const type = recorder.mimeType.split(";")[0];
-        sendAudio(new File(chunks, "warehouse-voice-report", { type }));
+        sendAudio(() => new File(chunks, "warehouse-voice-report", { type }), recording);
       };
       recorder.start();
       record.textContent = "Stop recording";
@@ -223,7 +280,7 @@ if (record) {
       }, 30000);
     } catch {
       stream?.getTracks().forEach((track) => track.stop());
-      status("Microphone unavailable. Upload an audio file or try the sample.", "warn");
+      if (revision === recording) status("Microphone unavailable. Upload an audio file or try the sample.", "warn");
     } finally {
       record.disabled = false;
     }

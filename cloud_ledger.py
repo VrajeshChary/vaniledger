@@ -1,33 +1,18 @@
 from functools import lru_cache
 import hashlib
-import os
 import re
 from uuid import uuid4
 
-from flask import request
-from google.auth.identity_pool import Credentials, SubjectTokenSupplier
+from google.auth.exceptions import GoogleAuthError
 from google.cloud import firestore
 
+from cloud_identity import request_token, workload_credentials
 from ledger import ClaimError, timestamp, validate
-
-
-class VercelToken(SubjectTokenSupplier):
-    def __init__(self, token):
-        self.token = token
-
-    def get_subject_token(self, context, auth_request):
-        return self.token
 
 
 @lru_cache(maxsize=2)
 def firestore_client(project, audience, token):
-    credentials = Credentials(
-        audience=audience,
-        subject_token_type="urn:ietf:params:oauth:token-type:jwt",
-        token_url="https://sts.googleapis.com/v1/token",
-        scopes=["https://www.googleapis.com/auth/datastore"],
-        subject_token_supplier=VercelToken(token),
-    )
+    credentials = workload_credentials(audience, token, "https://www.googleapis.com/auth/datastore")
     return firestore.Client(project=project, credentials=credentials)
 
 
@@ -37,9 +22,10 @@ class FirestoreLedger:
         self.audience = audience
 
     def reviewer_document(self, reviewer):
-        token = request.headers.get("X-Vercel-OIDC-Token") or os.environ.get("VERCEL_OIDC_TOKEN")
-        if not token:
-            raise ClaimError("Reviewer storage is unavailable. Please try again shortly.", 503)
+        try:
+            token = request_token()
+        except GoogleAuthError:
+            raise ClaimError("Reviewer storage is unavailable. Please try again shortly.", 503) from None
         client = firestore_client(self.project, self.audience, token)
         return client, client.collection("reviewers").document(reviewer)
 

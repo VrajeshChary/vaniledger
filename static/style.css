@@ -37,6 +37,7 @@ p { margin: 0; color: var(--muted); }
 .voice-panel { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; margin: 15px 0 12px; padding: 15px; background: #edf4ec; border: 1px solid #dce9de; border-radius: 13px; }
 .voice-panel strong { font-size: 17px; }
 .voice-panel span { color: var(--muted); font-size: 13px; }
+.voice-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 5px; }
 .wave { height: 31px; display: flex; align-items: center; gap: 4px; }
 .wave i { background: #37765c; border-radius: 3px; width: 3px; height: 12px; }
 .wave i:nth-child(2n) { height: 18px; }
@@ -52,6 +53,11 @@ button:disabled { opacity: .55; cursor: wait; }
 .upload { font-size: 13px; max-width: 100%; }
 .upload input { width: 100%; font-size: 12px; padding: 5px; }
 .transcript { padding: 10px 12px; margin-top: 12px; border-left: 3px solid #7cab90; white-space: pre-line; }
+.voice-trace { margin-top: 12px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.voice-trace summary { cursor: pointer; font-weight: 650; }
+.voice-trace dl { margin: 5px 0 0; font-size: 13px; }
+.voice-trace dd { white-space: normal; text-align: right; }
+.claim-source { padding-bottom: 10px; font-size: 13px; }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 11px 0 14px; }
 label { display: grid; color: var(--muted); gap: 4px; font-size: 13px; font-weight: 650; min-width: 0; }
 select, input { background: white; border-radius: 7px; border: 1px solid #cdded3; min-width: 0; padding: 8px; color: var(--ink); }
@@ -72,6 +78,8 @@ dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .history { padding: 0; list-style: none; margin: 0; }
 .history li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .history li a { color: var(--green); font-weight: 650; }
+.history li > div { display: grid; }
+.history small { color: var(--muted); }
 @media (max-width: 730px) {
   .shell { width: calc(100% - 26px); }
   .workspace { grid-template-columns: 1fr; }

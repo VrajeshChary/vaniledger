@@ -49,6 +49,17 @@ def test_reviewer_responses_cannot_be_cached(app):
     assert client.get(result.json["pdf_url"]).headers["Cache-Control"] == "private, no-store"
 
 
+def test_short_shipment_uses_its_own_invoice_and_tax_rate(app):
+    client = app.test_client()
+    draft = draft_case(client, "shortage", gst_rate=5, unit_price=1).json
+    assert draft["invoice"] == "8840" and draft["reason"] == "shortage"
+    assert (draft["subtotal"], draft["gst_rate"], draft["gst_total"], draft["total"]) == (126000, 18, 22680, 148680)
+    assert confirm(client, draft["draft_id"]).status_code == 200
+    distinct = draft_case(client, "damage").json
+    assert confirm(client, distinct["draft_id"]).status_code == 200
+    assert len(client.get("/api/claims").json) == 2
+
+
 @pytest.mark.parametrize("overrides", [
     {"quantity": 60}, {"quantity": 0}, {"quantity": True}, {"quantity": 3.5}, {"quantity": -4},
     {"invoice": "missing"}, {"batch": "wrong"}, {"sku": "wrong"}, {"reason": "approve refund"},
@@ -92,6 +103,8 @@ def test_voice_tool_path_and_human_validation(app, monkeypatch):
     parsed = client.post("/api/voice", data={"audio": (BytesIO(b"test"), "voice.wav")})
     assert parsed.status_code == 200
     assert calls == ["lookup_po", "propose_claim"]
+    assert parsed.json["trace"]["matched_line"] is True
+    assert parsed.json["trace"]["purchase_orders"] == 1
     assert confirm(client, parsed.json["audio_ref"]).status_code == 404
     draft = client.post("/api/drafts", json=parsed.json)
     assert draft.status_code == 201
@@ -99,3 +112,85 @@ def test_voice_tool_path_and_human_validation(app, monkeypatch):
     assert confirm(client, draft.json["draft_id"]).status_code == 200
     evidence = client.get("/api/claims").json[0]["evidence"]
     assert evidence["source"] == "gemini_audio" and len(evidence["audio_sha256"]) == 64
+
+
+def test_audio_evidence_is_scoped_and_preserves_earlier_report(app, monkeypatch):
+    def extract(audio, mime):
+        fields = {**SAMPLES["damage"], "transcript": audio.decode()}
+        return fields, {"source": "gemini_audio", "proposal": fields, "trace": {}}
+
+    monkeypatch.setattr(voice, "extract", extract)
+    client = app.test_client()
+    one = client.post("/api/voice", data={"audio": (BytesIO(b"first report"), "one.wav")}).json
+    two = client.post("/api/voice", data={"audio": (BytesIO(b"second report"), "two.wav")}).json
+    assert one["audio_ref"] != two["audio_ref"]
+    response = app.test_client().post("/api/drafts", json=one)
+    assert response.status_code == 404
+    one["fields"]["quantity"] = 5
+    draft = client.post("/api/drafts", json=one).json
+    assert draft["amended_fields"] == ["quantity"]
+    assert draft["total"] == 65625
+    assert confirm(client, draft["draft_id"]).status_code == 200
+    claim = client.get("/api/claims").json[0]
+    assert claim["evidence"]["proposal"]["transcript"] == "first report"
+    assert claim["evidence"]["proposal"]["quantity"] == 4
+    assert claim["claim"]["quantity"] == 5
+
+
+def test_invalid_audio_inputs_do_not_call_gemini(app, monkeypatch):
+    monkeypatch.setattr(voice, "MAX_AUDIO_BYTES", 4)
+
+    def unexpected(*_args):
+        pytest.fail("invalid input reached Gemini")
+
+    monkeypatch.setattr(voice, "extract", unexpected)
+    client = app.test_client()
+    assert client.post("/api/voice", data={"audio": (BytesIO(b"data"), "not-audio.pdf")}).status_code == 422
+    assert client.post("/api/voice", data={"audio": (BytesIO(b"12345"), "report.wav")}).status_code == 413
+
+
+def test_invalid_model_tool_arguments_return_reviewable_error(app, monkeypatch):
+    monkeypatch.setattr(voice, "generate", lambda *_args: ({}, {"args": ["not structured"]}))
+    response = app.test_client().post("/api/voice", data={"audio": (BytesIO(b"test"), "voice.wav")})
+    assert response.status_code == 422
+    assert "incomplete report" in response.json["error"]
+
+
+def test_live_example_serves_the_audio_fixture(app, monkeypatch):
+    monkeypatch.setattr(voice, "available", lambda: True)
+    client = app.test_client()
+    assert "Run live audio example" in client.get("/").get_data(as_text=True)
+    clip = client.get("/static/receiving-report.mp3")
+    assert clip.status_code == 200
+    assert voice.AUDIO_ALIASES.get(clip.mimetype, clip.mimetype) == "audio/mpeg"
+    assert len(clip.data) > 1000
+
+
+def test_agent_platform_uses_workload_identity(app, monkeypatch):
+    from types import SimpleNamespace
+    import cloud_identity
+
+    monkeypatch.setenv("VERTEX_PROJECT", "test-project")
+    monkeypatch.setenv("VERTEX_LOCATION", "global")
+    monkeypatch.setenv("VERTEX_WORKLOAD_AUDIENCE", "//example.test/provider")
+    monkeypatch.setenv("GEMINI_API_KEY", "unused-in-this-test")
+    credentials = SimpleNamespace(valid=True, token="mock-federated-token")
+
+    def get_credentials(audience, token, scope):
+        assert audience == "//example.test/provider"
+        assert token == "mock-vercel-token"
+        assert scope.endswith("/cloud-platform")
+        return credentials
+
+    def send(url, headers, timeout, json):
+        assert url.startswith("https://aiplatform.googleapis.com/v1/projects/test-project/locations/global/")
+        assert headers == {"Authorization": "Bearer mock-federated-token"}
+        return SimpleNamespace(ok=True, json=lambda: {
+            "candidates": [{"content": {"parts": [{"functionCall": {"name": "lookup_po", "args": {}}}]}}]
+        })
+
+    monkeypatch.setattr(cloud_identity, "workload_credentials", get_credentials)
+    monkeypatch.setattr(voice.requests, "post", send)
+    with app.test_request_context(headers={"X-Vercel-OIDC-Token": "mock-vercel-token"}):
+        assert voice.provider_name() == "Gemini Enterprise Agent Platform"
+        assert voice.generate([], voice.LOOKUP)[1]["name"] == "lookup_po"

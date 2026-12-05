@@ -1,6 +1,7 @@
 from io import BytesIO
 import os
 from pathlib import Path
+import re
 from tempfile import gettempdir
 from uuid import uuid4
 
@@ -21,6 +22,10 @@ SAMPLES = {
     "overflow": {
         "invoice": "8812", "sku": "RICE-5KG", "batch": "402", "quantity": 60, "reason": "damage",
         "transcript": "Sharma Traders invoice 8812. Rice batch 402 ke 60 boxes toot gaye.",
+    },
+    "shortage": {
+        "invoice": "8840", "sku": "SOAP-CASE", "batch": "517", "quantity": 3, "reason": "shortage",
+        "transcript": "Deccan Supplies invoice 8840. Three bath soap cases are missing from batch 517.",
     },
 }
 
@@ -61,6 +66,11 @@ def note_pdf(entry):
         pdf.line(49, y - 8, width - 49, y - 8)
     pdf.setFillColor(colors.HexColor("#53695f"))
     pdf.setFont("Helvetica", 10)
+    evidence = entry.get("evidence", {})
+    source = {"gemini_audio": "Gemini audio reviewed by a person", "sample": "Prepared example"}.get(
+        evidence.get("source"), "Manually entered report"
+    )
+    pdf.drawString(49, 126, f"Report source: {source}")
     pdf.drawString(49, 100, "Synthetic purchase order. For prototype demonstration only.")
     pdf.save()
     output.seek(0)
@@ -73,7 +83,8 @@ def create_app(config=None):
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SESSION_SECRET") or uuid4().hex,
         DATABASE=os.environ.get("VANILEDGER_DB", str(database_dir / "ledger.sqlite3")),
-        MAX_CONTENT_LENGTH=5 * 1024 * 1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+        MAX_CONTENT_LENGTH=voice.MAX_AUDIO_BYTES + 64 * 1024,
+        SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("HTTPS_ONLY") == "1",
     )
     if config:
@@ -105,7 +116,7 @@ def create_app(config=None):
 
     @app.errorhandler(413)
     def too_large(_error):
-        return jsonify(error="Use an audio clip under 5 MB."), 413
+        return jsonify(error="Use an audio clip no larger than 4 MB."), 413
 
     @app.get("/")
     def index():
@@ -114,7 +125,7 @@ def create_app(config=None):
 
     @app.get("/health")
     def health():
-        return jsonify(ok=True, live_gemini_configured=voice.available(),
+        return jsonify(ok=True, live_gemini_configured=voice.available(), gemini_provider=voice.provider_name(),
                        ledger_store="firestore" if firestore_project else "sqlite")
 
     @app.get("/api/orders")
@@ -131,16 +142,20 @@ def create_app(config=None):
     def parse_voice():
         viewer = reviewer()
         audio_file = request.files.get("audio")
-        if not audio_file or audio_file.mimetype not in voice.AUDIO_TYPES:
+        if not audio_file:
             raise ledger.ClaimError("Choose a supported audio file or record from your microphone.")
-        audio = audio_file.read()
+        mime = voice.AUDIO_ALIASES.get(audio_file.mimetype, audio_file.mimetype)
+        if mime not in voice.AUDIO_TYPES:
+            raise ledger.ClaimError("Choose a supported audio file or record from your microphone.")
+        audio = audio_file.read(voice.MAX_AUDIO_BYTES + 1)
+        if len(audio) > voice.MAX_AUDIO_BYTES:
+            raise ledger.ClaimError("Use an audio clip no larger than 4 MB.", 413)
         if not audio:
             raise ledger.ClaimError("This recording is empty.")
-        fields, evidence = voice.extract(audio, audio_file.mimetype)
+        fields, evidence = voice.extract(audio, mime)
         reference = uuid4().hex
-        session["audio_ref"] = reference
         storage.store_audio(viewer, reference, evidence)
-        return jsonify(fields=fields, audio_ref=reference)
+        return jsonify(fields=fields, audio_ref=reference, trace=evidence["trace"])
 
     @app.post("/api/drafts")
     def draft():
@@ -153,9 +168,20 @@ def create_app(config=None):
         if isinstance(sample_name, str) and sample_name in SAMPLES:
             evidence = {"source": "sample", "transcript": SAMPLES[sample_name]["transcript"]}
         audio_ref = body.get("audio_ref")
-        if isinstance(audio_ref, str) and audio_ref == session.get("audio_ref"):
-            evidence = storage.read_audio(viewer, audio_ref) or evidence
-        return jsonify(storage.create_draft(viewer, body["fields"], evidence)), 201
+        if audio_ref is not None:
+            if not isinstance(audio_ref, str) or not re.fullmatch(r"[0-9a-f]{32}", audio_ref):
+                raise ledger.ClaimError("The audio reference is invalid.")
+            evidence = storage.read_audio(viewer, audio_ref)
+            if evidence is None:
+                raise ledger.ClaimError("This audio report is unavailable in your session. Record a new report.", 404)
+        result = storage.create_draft(viewer, body["fields"], evidence)
+        result["source"] = evidence["source"]
+        if evidence["source"] == "gemini_audio":
+            result["amended_fields"] = [
+                key for key in ("invoice", "sku", "batch", "quantity", "reason")
+                if evidence["proposal"].get(key) != result[key]
+            ]
+        return jsonify(result), 201
 
     @app.post("/api/claims")
     def commit():

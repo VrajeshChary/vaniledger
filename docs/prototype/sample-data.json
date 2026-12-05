@@ -80,6 +80,14 @@
       "quantity": 60,
       "reason": "damage",
       "transcript": "Sharma Traders invoice 8812. Rice batch 402 ke 60 boxes toot gaye."
+    },
+    "shortage": {
+      "invoice": "8840",
+      "sku": "SOAP-CASE",
+      "batch": "517",
+      "quantity": 3,
+      "reason": "shortage",
+      "transcript": "Deccan Supplies invoice 8840. Three bath soap cases are missing from batch 517."
     }
   }
 }
