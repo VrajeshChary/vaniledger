@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VaniLedger reviewer walkthrough</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.6 system-ui, sans-serif; background: #edf4ed; color: #18372e; }
+    body { max-width: 960px; margin: 40px auto; padding: 0 20px; }
+    h1 { margin: 0; font-size: clamp(32px, 5vw, 54px); line-height: 1.1; letter-spacing: -.05em; }
+    p { margin: 10px 0 20px; }
+    video { width: 100%; border-radius: 12px; display: block; background: #18372e; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; }
+    a { color: #235d48; font-weight: 650; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>VaniLedger reviewer walkthrough</h1>
+    <p>Run a live Gemini audio report, inspect the purchase-order lookup, and record an approved claim in Firestore.</p>
+    <video controls playsinline preload="metadata" poster="judge-poster.png" aria-label="VaniLedger narrated reviewer walkthrough">
+      <source src="vaniledger-judge-walkthrough.mp4" type="video/mp4">
+    </video>
+    <nav aria-label="Reviewer links">
+      <a href="https://vaniledger.vercel.app/">Try the live prototype</a>
+      <a href="vaniledger-judge-walkthrough.mp4" download>Download the walkthrough</a>
+      <a href="https://github.com/VrajeshChary/vaniledger">View the source code</a>
+    </nav>
+  </main>
+</body>
+</html>

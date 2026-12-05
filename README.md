@@ -6,6 +6,8 @@ VaniLedger is a Build with Google Gemini prototype for wholesale receiving teams
 
 Open the [live workspace](https://vaniledger.vercel.app/) and select **Run live audio example**. The bundled synthetic recording reports four damaged boxes of rice from invoice 8812, batch 402. The app sends the clip through the same Gemini endpoint as microphone and file uploads. Open **Gemini tool activity** to see the model, results from the read-only order lookup, line match, and measured Gemini processing time for that request.
 
+The [reviewer walkthrough](https://vrajeshchary.github.io/vaniledger/judge-walkthrough.html) shows the deployed audio and approval flow.
+
 Verify the proposed adjustment, confirm it, and download the debit note. The expected total is INR 525.00. Reload to check that the approved claim persists in the current browser session. Select **Load quantity overflow** to verify that a 60-unit claim against a 50-unit order is blocked.
 
 **Load short shipment** opens three missing soap cases on invoice 8840. The catalog uses an 18% sample tax rate for that item, giving an INR 1,486.80 adjustment. The two examples use different invoice lines and can coexist in one reviewer ledger.
