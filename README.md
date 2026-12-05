@@ -21,6 +21,8 @@ Python checks invoice, SKU, batch, reason and quantity. Purchase-order prices an
 
 Set `VANILEDGER_DB` to a writable SQLite path and `SESSION_SECRET` to a stable random value for a persistent single-instance deployment. Set `HTTPS_ONLY=1` when serving over HTTPS. For serverless deployment, set the database to a writable temporary path. An instance restart can reset the sample ledger on ephemeral hosting.
 
+For Vercel, set `FIRESTORE_PROJECT` and `FIRESTORE_AUDIENCE` to use Cloud Firestore across function instances. The workload identity provider must accept the project's production Vercel OIDC subject, with Firestore access in the designated Google Cloud project. Vercel supplies a short-lived identity token. The browser receives only an opaque reviewer session cookie, and Firestore claims are scoped to that session. The demo uses the Gemini Developer API for audio separately from its Firestore identity.
+
 The public browser sample under `docs/prototype` uses the same interface and exported purchase-order fixtures. Its alternate backend records sample claims only in the current browser tab. Run `python build_sample.py` after changing the shared interface or fixtures. The narrated reviewer demo shows the server-backed audio workflow.
 
 ## Tests

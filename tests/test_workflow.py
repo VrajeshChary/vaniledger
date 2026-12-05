@@ -39,6 +39,16 @@ def test_review_confirmation_and_pdf(app):
         assert confirm(client, draft_case(client).json["draft_id"]).status_code == 409
 
 
+def test_reviewer_responses_cannot_be_cached(app):
+    client = app.test_client()
+    assert client.get("/").headers["Cache-Control"] == "private, no-store"
+    assert client.get("/api/claims").headers["Cache-Control"] == "private, no-store"
+    draft_id = draft_case(client).json["draft_id"]
+    result = confirm(client, draft_id)
+    assert result.headers["Cache-Control"] == "private, no-store"
+    assert client.get(result.json["pdf_url"]).headers["Cache-Control"] == "private, no-store"
+
+
 @pytest.mark.parametrize("overrides", [
     {"quantity": 60}, {"quantity": 0}, {"quantity": True}, {"quantity": 3.5}, {"quantity": -4},
     {"invoice": "missing"}, {"batch": "wrong"}, {"sku": "wrong"}, {"reason": "approve refund"},

@@ -152,3 +152,32 @@ def read_claims(path, reviewer, claim_id=None):
             {"id": row["id"], "committed_at": row["committed_at"], **json.loads(row["payload"])}
             for row in db.execute(query, arguments)
         ]
+
+
+class SQLiteLedger:
+    def __init__(self, path):
+        self.path = path
+        initialize(path)
+
+    def store_audio(self, reviewer, reference, evidence):
+        with connect(self.path) as db:
+            db.execute(
+                "INSERT INTO drafts VALUES (?, ?, ?, ?)",
+                (reference, reviewer, json.dumps({"evidence": evidence}), timestamp()),
+            )
+
+    def read_audio(self, reviewer, reference):
+        with connect(self.path) as db:
+            row = db.execute(
+                "SELECT payload FROM drafts WHERE id = ? AND reviewer = ?", (reference, reviewer)
+            ).fetchone()
+        return json.loads(row["payload"])["evidence"] if row else None
+
+    def create_draft(self, reviewer, fields, evidence):
+        return create_draft(self.path, reviewer, fields, evidence)
+
+    def commit(self, reviewer, draft_id):
+        return commit(self.path, reviewer, draft_id)
+
+    def read_claims(self, reviewer, claim_id=None):
+        return read_claims(self.path, reviewer, claim_id)

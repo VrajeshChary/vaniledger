@@ -1,5 +1,4 @@
 from io import BytesIO
-import json
 import os
 from pathlib import Path
 from tempfile import gettempdir
@@ -79,14 +78,26 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
-    path = app.config["DATABASE"]
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    ledger.initialize(path)
+    firestore_project = os.environ.get("FIRESTORE_PROJECT")
+    if firestore_project:
+        from cloud_ledger import FirestoreLedger
+
+        storage = FirestoreLedger(firestore_project, os.environ["FIRESTORE_AUDIENCE"])
+    else:
+        path = app.config["DATABASE"]
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        storage = ledger.SQLiteLedger(path)
 
     def reviewer():
         if "reviewer" not in session:
             session["reviewer"] = uuid4().hex
         return session["reviewer"]
+
+    @app.after_request
+    def prevent_caching_reviewer_data(response):
+        if request.endpoint != "static":
+            response.headers["Cache-Control"] = "private, no-store"
+        return response
 
     @app.errorhandler(ledger.ClaimError)
     def claim_error(error):
@@ -103,7 +114,8 @@ def create_app(config=None):
 
     @app.get("/health")
     def health():
-        return jsonify(ok=True, live_gemini_configured=voice.available())
+        return jsonify(ok=True, live_gemini_configured=voice.available(),
+                       ledger_store="firestore" if firestore_project else "sqlite")
 
     @app.get("/api/orders")
     def orders():
@@ -127,11 +139,7 @@ def create_app(config=None):
         fields, evidence = voice.extract(audio, audio_file.mimetype)
         reference = uuid4().hex
         session["audio_ref"] = reference
-        with ledger.connect(path) as db:
-            db.execute(
-                "INSERT INTO drafts VALUES (?, ?, ?, ?)",
-                (reference, viewer, json.dumps({"evidence": evidence}), ledger.timestamp()),
-            )
+        storage.store_audio(viewer, reference, evidence)
         return jsonify(fields=fields, audio_ref=reference)
 
     @app.post("/api/drafts")
@@ -146,27 +154,24 @@ def create_app(config=None):
             evidence = {"source": "sample", "transcript": SAMPLES[sample_name]["transcript"]}
         audio_ref = body.get("audio_ref")
         if isinstance(audio_ref, str) and audio_ref == session.get("audio_ref"):
-            with ledger.connect(path) as db:
-                row = db.execute("SELECT payload FROM drafts WHERE id = ? AND reviewer = ?", (audio_ref, viewer)).fetchone()
-            if row:
-                evidence = json.loads(row["payload"])["evidence"]
-        return jsonify(ledger.create_draft(path, viewer, body["fields"], evidence)), 201
+            evidence = storage.read_audio(viewer, audio_ref) or evidence
+        return jsonify(storage.create_draft(viewer, body["fields"], evidence)), 201
 
     @app.post("/api/claims")
     def commit():
         body = request.get_json()
         if not isinstance(body, dict) or not isinstance(body.get("draft_id"), str) or body.get("confirmed") is not True:
             raise ledger.ClaimError("Explicit confirmation is required.")
-        claim_id = ledger.commit(path, reviewer(), body["draft_id"])
+        claim_id = storage.commit(reviewer(), body["draft_id"])
         return jsonify(id=claim_id, pdf_url=f"/api/claims/{claim_id}/debit-note.pdf")
 
     @app.get("/api/claims")
     def history():
-        return jsonify(ledger.read_claims(path, reviewer()))
+        return jsonify(storage.read_claims(reviewer()))
 
     @app.get("/api/claims/<claim_id>/debit-note.pdf")
     def download_note(claim_id):
-        entries = ledger.read_claims(path, reviewer(), claim_id)
+        entries = storage.read_claims(reviewer(), claim_id)
         if not entries:
             raise ledger.ClaimError("Claim not found in your ledger.", 404)
         return send_file(note_pdf(entries[0]), mimetype="application/pdf", as_attachment=True,
