@@ -338,8 +338,9 @@ async function sendAudio(load, expectedRevision = revision) {
     if (revision !== requested) return;
     activeReport = result;
     const photoNote = byId("photo-observation");
-    photoNote.textContent = result.photo_observation ? `Gemini photo observation: ${result.photo_observation}` : "";
-    photoNote.hidden = !result.photo_observation;
+    photoNote.textContent = result.photo_observation ? `Gemini photo observation: ${result.photo_observation}`
+      : result.photo_status === "unavailable" ? "Photo recorded. Automated observation was unavailable." : "";
+    photoNote.hidden = !photoNote.textContent;
     choices(byId("report-items"), result.items.length > 1 ? result.items : [],
       (row, index) => `Review item ${index + 1}${row.fields.sku ? " · " + row.fields.sku : ""}`,
       (_, index) => showReportItem(result.items[index], index));

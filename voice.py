@@ -1,16 +1,15 @@
 import hashlib
-from io import BytesIO
 import os
 import re
+import wave
+from io import BytesIO
 from time import perf_counter, sleep
 from typing import Any
-import wave
 
 import requests
 from google.auth.exceptions import GoogleAuthError
 
 from ledger import ClaimError, lookup_po, suggested_lines
-
 
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/mpeg", "audio/aac", "audio/flac"}
@@ -25,8 +24,8 @@ code-switching. First use lookup_po for an explicitly mentioned invoice or vendo
 matching SKU only if the spoken item or batch uniquely identifies it. Leave missing or
 ambiguous values blank and return a short question. Then call propose_claim. You may
 only create suggestions. The backend verifies all fields and a human approves separately.
-Return each item separately. If an image is present, describe only what is visible in it.
-Never use a photo alone to assign a SKU, quantity, cause or amount."""
+Return each item separately. When asked to inspect a photo, return only visible observations.
+Never use a photo to assign a SKU, quantity, cause or amount."""
 
 
 def string_properties(*names):
@@ -45,7 +44,6 @@ PROPOSE = {
             **string_properties("invoice", "sku", "batch", "transcript", "question"),
             "quantity": {"type": "INTEGER"},
             "reason": {"type": "STRING", "enum": ["damage", "shortage"]},
-            "photo_observation": {"type": "STRING"},
             "items": {"type": "ARRAY", "maxItems": 8, "items": {
                 "type": "OBJECT", "properties": {
                     **string_properties("invoice", "sku", "batch", "item_hint"),
@@ -55,6 +53,11 @@ PROPOSE = {
             }},
         },
     },
+}
+
+OBSERVE_PHOTO = {
+    "name": "observe_photo", "description": "Describe visible packaging condition without assigning a quantity or cause.",
+    "parameters": {"type": "OBJECT", "properties": string_properties("observation"), "required": ["observation"]},
 }
 
 
@@ -166,10 +169,6 @@ def extract(audio, mime, photo=None):
         {"text": "Listen to this receiving report. Call lookup_po with only identifiers you heard. Use empty values if unclear."},
         {"inlineData": {"mimeType": mime, "data": base64.b64encode(audio).decode("ascii")}},
     ]}]
-    if photo:
-        contents[0]["parts"].append({
-            "inlineData": {"mimeType": photo[1], "data": base64.b64encode(photo[0]).decode("ascii")},
-        })
     start = perf_counter()
     try:
         reply, lookup = generate(contents, LOOKUP)
@@ -204,14 +203,30 @@ def extract(audio, mime, photo=None):
     matched = lines[0]["matched"]
     if not matched:
         fields["question"] = "Confirm the matching invoice, item and batch from the purchase order."
-    photo_observation = proposed.get("photo_observation")
+    elif lines[0]["fields"].get("quantity") and lines[0]["fields"].get("reason"):
+        fields.pop("question", None)
+    photo_observation = ""
+    photo_note = {}
     flags = ["instruction_like_audio"] if injection_detected(fields.get("transcript", "")) else []
+    if photo and not flags:
+        photo_note = {"photo_sha256": hashlib.sha256(photo[0]).hexdigest()}
+        try:
+            _, observation = generate([{"role": "user", "parts": [
+                {"text": "Inspect the attached image. Describe visible packaging condition, including whether damage is observable or unclear. Call observe_photo."},
+                {"inlineData": {"mimeType": photo[1], "data": base64.b64encode(photo[0]).decode("ascii")}},
+            ]}], OBSERVE_PHOTO)
+            note = tool_arguments(observation).get("observation")
+            if isinstance(note, str):
+                photo_observation = note.strip()[:300]
+        except (ClaimError, requests.RequestException, GoogleAuthError):
+            photo_note["photo_status"] = "unavailable"
+        if not photo_observation:
+            photo_note["photo_status"] = "unavailable"
     return fields, {
         "source": "gemini_audio", "model": MODEL, "audio_sha256": hashlib.sha256(audio).hexdigest(),
         "transcript": fields.get("transcript", ""), "lookup": args, "proposal": fields,
         "proposals": lines, "raw_tool_call": proposed, "flags": flags,
-        **({"photo_sha256": hashlib.sha256(photo[0]).hexdigest(),
-            "photo_observation": photo_observation[:300] if isinstance(photo_observation, str) else ""} if photo else {}),
+        **photo_note, "photo_observation": photo_observation,
         "trace": {
             "model": MODEL, "provider": provider_name(), "purchase_orders": len(orders),
             "matched_line": matched, "elapsed_ms": round((perf_counter() - start) * 1000),

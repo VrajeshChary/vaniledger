@@ -4,8 +4,8 @@ from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 from werkzeug.serving import make_server
 
-from app import SAMPLES, create_app
 import voice
+from app import SAMPLES, create_app
 
 
 def test_review_states_exports_and_offline(tmp_path, monkeypatch):

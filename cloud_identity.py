@@ -1,5 +1,5 @@
-from functools import lru_cache
 import os
+from functools import lru_cache
 
 from flask import request
 from google.auth.exceptions import GoogleAuthError

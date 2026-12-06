@@ -2,9 +2,9 @@
 
 import argparse
 import logging
-from pathlib import Path
 import statistics
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 

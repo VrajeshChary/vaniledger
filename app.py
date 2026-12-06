@@ -1,26 +1,25 @@
 import csv
 import hmac
-from io import BytesIO, StringIO
 import json
 import logging
 import os
-from pathlib import Path
 import re
+from io import BytesIO, StringIO
+from pathlib import Path
 from tempfile import gettempdir
 from time import perf_counter, time
 from typing import Any
 from uuid import uuid4
 
 from flask import Flask, g, jsonify, render_template, request, send_file, session
-from werkzeug.exceptions import BadRequest
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
+from werkzeug.exceptions import BadRequest
 
 import ledger
 import voice
 from cloud_ledger import FirestoreLedger
-
 
 SAMPLES = {
     "damage": {
@@ -182,7 +181,7 @@ def create_app(config=None):
             }
             try:
                 storage.record_audit(reviewer(), event)
-            except Exception:
+            except Exception:  # noqa: BLE001 - An audit outage must not misreport a successful commit.
                 app.logger.error(json.dumps({"event": "audit_write_failed", "request_id": g.request_id}))
             app.logger.info(json.dumps({k: v for k, v in event.items() if k != "evidence"}))
         return response
@@ -232,7 +231,7 @@ def create_app(config=None):
     def ready():
         try:
             storage.ready("readiness")
-        except Exception:
+        except Exception:  # noqa: BLE001 - Readiness reports storage unavailable without exposing provider errors.
             return jsonify(ready=False, storage="unavailable", gemini_configured=voice.available()), 503
         live = voice.available()
         return jsonify(ready=live, storage="reachable", gemini_configured=live), 200 if live else 503
@@ -274,12 +273,16 @@ def create_app(config=None):
         g.audit_details = {key: evidence[key] for key in ("transcript", "raw_tool_call", "flags", "trace") if key in evidence}
         if evidence.get("flags"):
             raise ledger.ClaimError("The report contains instruction-like language. Record the receiving discrepancy again.", 422)
+        if evidence.get("photo_status") == "unavailable":
+            g.audit_details.setdefault("flags", []).append("photo_observation_unavailable")
+            g.audit_warning = True
         if evidence.get("proposals") and any(not item["matched"] for item in evidence["proposals"]):
             g.audit_warning = True
         reference = uuid4().hex
         storage.store_audio(viewer, reference, evidence)
         return jsonify(fields=fields, audio_ref=reference, trace=evidence["trace"],
-                       items=evidence.get("proposals", []), photo_observation=evidence.get("photo_observation", ""))
+                       items=evidence.get("proposals", []), photo_observation=evidence.get("photo_observation", ""),
+                       photo_status=evidence.get("photo_status"))
 
     @app.post("/api/drafts")
     def draft():
@@ -340,7 +343,7 @@ def create_app(config=None):
             raise ledger.ClaimError("Claim not found in your ledger.", 404)
         try:
             pdf = note_pdf(entries[0])
-        except Exception:
+        except Exception:  # noqa: BLE001 - Rendering failure leaves the committed claim downloadable as CSV.
             app.logger.error(json.dumps({"event": "pdf_failed", "request_id": g.request_id}))
             raise ledger.ClaimError("Claim is saved. Download the CSV now or retry the PDF.", 503) from None
         return send_file(pdf, mimetype="application/pdf", as_attachment=True,

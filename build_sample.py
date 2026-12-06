@@ -1,11 +1,10 @@
 """Build the static, browser-only reviewer sample from the Flask app assets."""
 import json
-from pathlib import Path
 import shutil
+from pathlib import Path
 
 from app import SAMPLES, app
 from ledger import ORDERS, lookup_po
-
 
 root = Path(__file__).resolve().parent
 output = root / "docs" / "prototype"

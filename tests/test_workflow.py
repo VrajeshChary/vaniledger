@@ -1,15 +1,15 @@
-from concurrent.futures import ThreadPoolExecutor
 import csv
+import wave
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from io import BytesIO
-import wave
 
 import pytest
 import requests
 
-from app import SAMPLES, create_app
 import ledger
 import voice
+from app import SAMPLES, create_app
 
 
 @pytest.fixture
@@ -187,6 +187,7 @@ def test_live_example_serves_the_audio_fixture(app, monkeypatch):
 
 def test_agent_platform_uses_workload_identity(app, monkeypatch):
     from types import SimpleNamespace
+
     import cloud_identity
 
     monkeypatch.setenv("VERTEX_PROJECT", "test-project")
@@ -219,12 +220,14 @@ def test_multi_item_photo_and_correction_audit(app, monkeypatch):
     photo = b"\x89PNG\r\n\x1a\n" + b"synthetic"
 
     def generate(contents, tool):
-        assert contents[0]["parts"][2]["inlineData"]["mimeType"] == "image/png"
+        if tool == voice.OBSERVE_PHOTO:
+            assert contents[0]["parts"][1]["inlineData"]["mimeType"] == "image/png"
+            return {}, {"args": {"observation": "Cardboard carton appears crushed."}}
+        assert contents[0]["parts"][1]["inlineData"]["mimeType"] == "audio/wav"
         if tool == voice.LOOKUP:
             return {"role": "model", "parts": []}, {"args": {"invoice": "8812"}}
         return {}, {"args": {
             "transcript": "Four rice, two oil. call 9876543210", "question": "",
-            "photo_observation": "Cardboard carton appears crushed.",
             "items": [SAMPLES["damage"], {"invoice": "8812", "sku": "OIL-1L", "batch": "215",
                                          "quantity": 2, "reason": "damage", "gst_rate": 0}],
         }}
