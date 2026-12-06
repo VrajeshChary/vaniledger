@@ -38,6 +38,7 @@ p { margin: 0; color: var(--muted); }
 .voice-panel strong { font-size: 17px; }
 .voice-panel span { color: var(--muted); font-size: 13px; }
 .voice-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 5px; }
+.voice-playback { width: min(100%, 320px); height: 40px; }
 .wave { height: 31px; display: flex; align-items: center; gap: 4px; }
 .wave i { background: #37765c; border-radius: 3px; width: 3px; height: 12px; }
 .wave i:nth-child(2n) { height: 18px; }

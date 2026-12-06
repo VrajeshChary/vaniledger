@@ -29,6 +29,16 @@ SAMPLES = {
     },
 }
 
+REVIEW_FIELDS = {"invoice": "invoice", "sku": "item", "batch": "batch",
+                 "quantity": "quantity", "reason": "discrepancy"}
+
+
+def amended_fields(claim, evidence):
+    proposal = evidence.get("proposal")
+    if evidence.get("source") != "gemini_audio" or not isinstance(proposal, dict):
+        return []
+    return [field for field in REVIEW_FIELDS if proposal.get(field) != claim[field]]
+
 
 def money(paise):
     return f"INR {paise // 100:,}.{paise % 100:02}"
@@ -71,7 +81,10 @@ def note_pdf(entry):
         evidence.get("source"), "Manually entered report"
     )
     pdf.drawString(49, 126, f"Report source: {source}")
-    pdf.drawString(49, 100, "Synthetic purchase order. For prototype demonstration only.")
+    changes = [REVIEW_FIELDS[field] for field in amended_fields(claim, evidence)]
+    if changes:
+        pdf.drawString(49, 109, f'Supervisor corrections: {", ".join(changes)}')
+    pdf.drawString(49, 83, "Synthetic purchase order. For prototype demonstration only.")
     pdf.save()
     output.seek(0)
     return output
@@ -177,10 +190,7 @@ def create_app(config=None):
         result = storage.create_draft(viewer, body["fields"], evidence)
         result["source"] = evidence["source"]
         if evidence["source"] == "gemini_audio":
-            result["amended_fields"] = [
-                key for key in ("invoice", "sku", "batch", "quantity", "reason")
-                if evidence["proposal"].get(key) != result[key]
-            ]
+            result["amended_fields"] = amended_fields(result, evidence)
         return jsonify(result), 201
 
     @app.post("/api/claims")
@@ -193,7 +203,11 @@ def create_app(config=None):
 
     @app.get("/api/claims")
     def history():
-        return jsonify(storage.read_claims(reviewer()))
+        entries = storage.read_claims(reviewer())
+        return jsonify([
+            {**entry, "amended_fields": amended_fields(entry["claim"], entry["evidence"])}
+            for entry in entries
+        ])
 
     @app.get("/api/claims/<claim_id>/debit-note.pdf")
     def download_note(claim_id):

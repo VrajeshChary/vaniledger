@@ -12,6 +12,11 @@ let draftId;
 let source = {};
 let revision = 0;
 
+function describeCorrections(fields) {
+  const labels = fields?.map((field) => amendmentLabels[field]).filter(Boolean);
+  return labels?.length ? `Edited in review: ${labels.join(", ")}` : "";
+}
+
 async function api(path, options) {
   if (globalThis.vaniSampleBackend) return globalThis.vaniSampleBackend.api(path, options);
   const response = await fetch(path, options);
@@ -123,8 +128,7 @@ form.addEventListener("submit", async (event) => {
       return row;
     }));
     const sourceLine = byId("claim-source");
-    const amendments = draft.amended_fields?.map((field) => amendmentLabels[field]).filter(Boolean) || [];
-    sourceLine.textContent = [sourceLabels[draft.source], amendments.length ? `Edited in review: ${amendments.join(", ")}` : ""]
+    sourceLine.textContent = [sourceLabels[draft.source], describeCorrections(draft.amended_fields)]
       .filter(Boolean).join(" · ");
     sourceLine.hidden = !sourceLine.textContent;
     byId("review-body").hidden = false;
@@ -150,7 +154,11 @@ confirm.addEventListener("click", async () => {
       download.href = result.pdf_url;
       download.hidden = false;
     }
-    await refreshLedger();
+    await refreshLedger().catch(() => {
+      if (revision === submittedRevision) {
+        status("Claim recorded and PDF ready. Reload to refresh the ledger.", "warn");
+      }
+    });
   } catch (error) {
     if (revision === submittedRevision) status(error.message, "error");
   } finally {
@@ -162,7 +170,7 @@ async function refreshLedger() {
   const entries = await api("/api/claims");
   byId("count").textContent = `${entries.length} ${entries.length === 1 ? "claim" : "claims"}`;
   byId("empty-ledger").hidden = entries.length > 0;
-  byId("history").replaceChildren(...entries.map(({ id, claim, evidence }) => {
+  byId("history").replaceChildren(...entries.map(({ id, claim, evidence, amended_fields }) => {
     const item = document.createElement("li");
     const description = document.createElement("div");
     const label = document.createElement("span");
@@ -174,7 +182,8 @@ async function refreshLedger() {
     description.append(label);
     if (evidence?.source) {
       const origin = document.createElement("small");
-      origin.textContent = sourceLabels[evidence.source] || "Receiving report";
+      origin.textContent = [sourceLabels[evidence.source] || "Receiving report", describeCorrections(amended_fields)]
+        .filter(Boolean).join(" · ");
       description.append(origin);
     }
     item.append(description, pdf);

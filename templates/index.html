@@ -33,6 +33,7 @@
               <button type="button" class="primary" id="live-sample" data-audio="{{ url_for('static', filename='receiving-report.mp3') }}">Run live audio example</button>
               <button type="button" id="record">Start recording</button>
             </div>
+            <audio class="voice-playback" controls preload="none" aria-label="Listen to the example recording" src="{{ url_for('static', filename='receiving-report.mp3') }}"></audio>
             <label class="upload">Upload audio <span>Up to 4 MB</span><input id="audio" type="file" accept="audio/*"></label>
             {% endif %}
           </div>
@@ -59,7 +60,7 @@
               <label>Supplier invoice<select id="invoice" name="invoice" required><option value="">Select invoice</option></select></label>
               <label>Item and batch<select id="line" name="line" required><option value="">Select item</option></select></label>
               <label>Affected units<input id="quantity" name="quantity" type="number" min="1" step="1" required placeholder="0"></label>
-              <label>Discrepancy<select id="reason" name="reason" required><option value="damage">Damaged</option><option value="shortage">Short shipment</option></select></label>
+              <label>Discrepancy<select id="reason" name="reason" required><option value="">Select discrepancy</option><option value="damage">Damaged</option><option value="shortage">Short shipment</option></select></label>
             </div>
             <button class="primary" type="submit" id="review-button">Verify and review</button>
           </form>

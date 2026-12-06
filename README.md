@@ -10,7 +10,15 @@ The [reviewer walkthrough](https://vrajeshchary.github.io/vaniledger/judge-walkt
 
 Verify the proposed adjustment, confirm it, and download the debit note. The expected total is INR 525.00. Reload to check that the approved claim persists in the current browser session. Select **Load quantity overflow** to verify that a 60-unit claim against a 50-unit order is blocked.
 
+The player below the voice controls lets reviewers hear the original bundled recording. To see the correction trail, change the proposed quantity from four to five before verification. After approval, the ledger and downloaded debit note identify the quantity as supervisor-edited, and the total reflects the approved five units.
+
 **Load short shipment** opens three missing soap cases on invoice 8840. The catalog uses an 18% sample tax rate for that item, giving an INR 1,486.80 adjustment. The two examples use different invoice lines and can coexist in one reviewer ledger.
+
+## Why this workflow
+
+[Oracle Warehouse Management Cloud](https://docs.oracle.com/en/cloud/saas/warehouse-management/26b/owmol/online-help.pdf#page=92) documents comparing received and shipped quantities. [Honeywell Voice](https://automation.honeywell.com/content/dam/honeywell-edam/sps/ppr/en-us/public/campaigns/distribution-center-solutions/documents/sps-ppr-Voice-Infographic.pdf#page=3) documents headset-guided receiving. VaniLedger focuses on the exception between those steps and supplier follow-up: a receiver describes damaged or missing stock in their own words, Gemini finds the sample purchase order, and a person approves the resulting adjustment with a record of any corrections.
+
+The demo uses synthetic orders and a browser-scoped ledger. A warehouse pilot would measure time from first report to approved claim, the proportion of proposals that require correction, and how often purchase-order details are missing. The sample amounts demonstrate the workflow; they are not estimates of savings.
 
 ## Run locally
 

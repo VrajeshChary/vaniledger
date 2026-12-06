@@ -110,7 +110,9 @@ def test_voice_tool_path_and_human_validation(app, monkeypatch):
     assert draft.status_code == 201
     assert client.get("/api/claims").json == []
     assert confirm(client, draft.json["draft_id"]).status_code == 200
-    evidence = client.get("/api/claims").json[0]["evidence"]
+    claim = client.get("/api/claims").json[0]
+    assert claim["amended_fields"] == []
+    evidence = claim["evidence"]
     assert evidence["source"] == "gemini_audio" and len(evidence["audio_sha256"]) == 64
 
 
@@ -135,6 +137,7 @@ def test_audio_evidence_is_scoped_and_preserves_earlier_report(app, monkeypatch)
     assert claim["evidence"]["proposal"]["transcript"] == "first report"
     assert claim["evidence"]["proposal"]["quantity"] == 4
     assert claim["claim"]["quantity"] == 5
+    assert claim["amended_fields"] == ["quantity"]
 
 
 def test_invalid_audio_inputs_do_not_call_gemini(app, monkeypatch):
