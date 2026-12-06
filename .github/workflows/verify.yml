@@ -2,7 +2,7 @@ name: Verify VaniLedger
 
 on:
   push:
-    branches: [main, "release/**"]
+    branches: [main, "release/**", "upgrade/**"]
   pull_request:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -23,10 +23,18 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
-      - run: python -m pip install -r requirements.txt pytest
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: ruff check .
+      - run: mypy --ignore-missing-imports --check-untyped-defs app.py ledger.py voice.py cloud_ledger.py cloud_identity.py
       - run: python -m pytest -q
+      - run: python scripts/run_benchmark.py
       - run: node --check static/app.js
       - run: node --check docs/prototype/sample-backend.js
       - run: |
           python build_sample.py
           git diff --exit-code -- docs/prototype
+      - run: docker build -t vaniledger:ci .
+      - run: docker compose up -d --wait
+      - run: docker compose down
+        if: always()

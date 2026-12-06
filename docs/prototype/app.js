@@ -11,6 +11,8 @@ let orders = [];
 let draftId;
 let source = {};
 let revision = 0;
+let overridePending = false;
+let activeReport = null;
 
 function describeCorrections(fields) {
   const labels = fields?.map((field) => amendmentLabels[field]).filter(Boolean);
@@ -21,7 +23,12 @@ async function api(path, options) {
   if (globalThis.vaniSampleBackend) return globalThis.vaniSampleBackend.api(path, options);
   const response = await fetch(path, options);
   const data = await response.json().catch(() => null);
-  if (!response.ok || data === null) throw new Error(data?.error || "The request could not be completed. Try again.");
+  if (!response.ok || data === null) {
+    const error = new Error(data?.error || "The request could not be completed. Try again.");
+    error.code = data?.code;
+    error.candidates = data?.candidates;
+    throw error;
+  }
   return data;
 }
 
@@ -40,6 +47,8 @@ function status(message, tone = "") {
 function clearReview() {
   revision += 1;
   draftId = undefined;
+  overridePending = false;
+  confirm.textContent = "Confirm and record claim";
   byId("review-body").hidden = true;
   confirm.hidden = false;
   download.hidden = true;
@@ -55,6 +64,44 @@ function showLines() {
   for (const item of selected?.lines || []) {
     line.add(new Option(`${item.name} · ${item.batch}`, item.sku));
   }
+  const window = selected?.claim_window;
+  const notice = byId("claim-window");
+  notice.hidden = !window;
+  if (window) {
+    const hours = Math.ceil(Math.abs(window.remaining_seconds) / 3600);
+    notice.textContent = window.state === "expired" ? `Sample claim window expired ${hours} h ago.`
+      : `${hours} h left in the sample vendor claim window.`;
+    notice.className = window.state === "open" ? "status" : "status warn";
+  }
+}
+
+function choices(element, records, label, select) {
+  element.replaceChildren(...records.map((record, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label(record, index);
+    button.addEventListener("click", () => select(record, index));
+    return button;
+  }));
+  element.hidden = !records.length;
+}
+
+function showReportItem(item, index) {
+  const { fields, audio_ref, trace } = activeReport;
+  const proposal = { transcript: fields.transcript, ...item.fields };
+  if (!item.matched) proposal.question = "Select the matching purchase-order line before verifying.";
+  populate(proposal, { audio_ref, item_index: index }, "Gemini transcript", trace);
+  showCandidateLines(item.candidates);
+}
+
+function showCandidateLines(candidates) {
+  choices(byId("candidate-lines"), candidates, row => `${row.invoice} · ${row.name} · ${row.batch}`, row => {
+    invoice.value = row.invoice;
+    showLines();
+    line.value = row.sku;
+    clearReview();
+    status("Candidate selected. Check the quantity and discrepancy before verifying.");
+  });
 }
 
 function populate(fields, reference, label, trace) {
@@ -136,10 +183,12 @@ form.addEventListener("submit", async (event) => {
   } catch (error) {
     if (revision === submittedRevision) {
       status(error.message, "error");
+      if (error.candidates) showCandidateLines(error.candidates);
       revealReview();
     }
   } finally {
     button.disabled = false;
+    void refreshAudit();
   }
 });
 
@@ -147,7 +196,7 @@ confirm.addEventListener("click", async () => {
   const submittedRevision = revision;
   confirm.disabled = true;
   try {
-    const result = await post("/api/claims", { draft_id: draftId, confirmed: true });
+    const result = await post("/api/claims", { draft_id: draftId, confirmed: true, duplicate_override: overridePending });
     if (revision === submittedRevision) {
       status("Confirmation recorded. Your debit note is ready.", "ok");
       confirm.hidden = true;
@@ -160,9 +209,14 @@ confirm.addEventListener("click", async () => {
       }
     });
   } catch (error) {
-    if (revision === submittedRevision) status(error.message, "error");
+    if (revision === submittedRevision) {
+      overridePending = error.code === "duplicate_review";
+      confirm.textContent = overridePending ? "Approve additional claim" : "Confirm and record claim";
+      status(error.message, overridePending ? "warn" : "error");
+    }
   } finally {
     confirm.disabled = false;
+    void refreshAudit();
   }
 });
 
@@ -186,18 +240,66 @@ async function refreshLedger() {
         .filter(Boolean).join(" · ");
       description.append(origin);
     }
-    item.append(description, pdf);
+    const links = document.createElement("div");
+    links.className = "claim-links";
+    links.append(pdf);
+    if (!globalThis.vaniSampleBackend) {
+      const csv = document.createElement("a");
+      csv.href = `/api/claims/${id}/export.csv`;
+      csv.textContent = "Accounting CSV";
+      const share = document.createElement("a");
+      const summary = `Please review invoice ${claim.invoice}, batch ${claim.batch}: ${claim.quantity} × ${claim.name}, ${claim.reason}, ${money.format(claim.total / 100)}. Claim ${id.slice(0, 12)}.`;
+      share.href = `https://wa.me/?text=${encodeURIComponent(summary)}`;
+      share.target = "_blank";
+      share.rel = "noopener noreferrer";
+      share.textContent = "Draft WhatsApp message";
+      links.append(csv, share);
+    }
+    item.append(description, links);
     return item;
   }));
 }
 
 const ready = api("/api/orders").then((items) => {
   orders = items;
-  for (const order of orders) invoice.add(new Option(`${order.invoice} · ${order.vendor}`, order.invoice));
+  for (const order of orders) {
+    invoice.add(new Option(`${order.invoice} · ${order.vendor}`, order.invoice));
+    const entry = document.createElement("li");
+    entry.textContent = `${order.invoice} · ${order.vendor} · ${order.lines.map(line => line.name).join(", ")}`;
+    byId("order-list").append(entry);
+  }
 });
 
 if (globalThis.vaniSampleBackend) download.download = "VaniLedger-debit-note.pdf";
 Promise.all([ready, refreshLedger()]).catch((error) => status(error.message, "error"));
+function showConnection() {
+  byId("network-status").hidden = navigator.onLine;
+}
+for (const event of ["online", "offline"]) addEventListener(event, showConnection);
+showConnection();
+
+const auditPanel = byId("audit-panel");
+async function refreshAudit() {
+  if (!auditPanel?.open) return;
+  const list = byId("audit-list");
+  try {
+    const events = await api("/api/audit");
+    list.replaceChildren(...events.map(event => {
+      const item = document.createElement("li");
+      const detail = document.createElement("details");
+      const label = document.createElement("summary");
+      const evidence = document.createElement("pre");
+      label.textContent = `${event.operation} · ${event.outcome} · ${event.status} · ${event.elapsed_ms} ms`;
+      evidence.textContent = `${event.timestamp} · ${event.id}\n${event.reason}\n${event.evidence}`;
+      detail.append(label, evidence);
+      item.append(detail);
+      return item;
+    }));
+  } catch (error) {
+    list.textContent = error.message;
+  }
+}
+auditPanel?.addEventListener("toggle", refreshAudit);
 
 document.querySelectorAll("[data-sample]").forEach((button) => button.addEventListener("click", async () => {
   clearReview();
@@ -206,7 +308,10 @@ document.querySelectorAll("[data-sample]").forEach((button) => button.addEventLi
     await ready;
     const key = button.dataset.sample;
     const result = await api(`/api/samples/${key}`);
-    if (revision === requested) populate(result.fields, { sample: key }, "Sample transcript");
+    if (revision === requested) {
+      for (const id of ["report-items", "candidate-lines", "photo-observation"]) byId(id).hidden = true;
+      populate(result.fields, { sample: key }, "Sample transcript");
+    }
   } catch (error) {
     if (revision === requested) status(error.message, "error");
   }
@@ -215,17 +320,31 @@ document.querySelectorAll("[data-sample]").forEach((button) => button.addEventLi
 async function sendAudio(load, expectedRevision = revision) {
   if (revision !== expectedRevision) return;
   clearReview();
+  for (const id of ["report-items", "candidate-lines", "photo-observation"]) byId(id).hidden = true;
   const requested = revision;
   status("Gemini is extracting the report and looking up the purchase order.");
   try {
     const [, file] = await Promise.all([ready, load()]);
     if (revision !== requested) return;
-    if (file.size > 4 * 1024 * 1024) throw new Error("Use an audio clip no larger than 4 MB.");
+    if (file.size > Number(byId("audio").dataset.limit)) throw new Error("The recording is too large for this deployment.");
     const body = new FormData();
     body.append("audio", file);
+    const photo = byId("photo").files[0];
+    if (photo) {
+      if (photo.size > Number(byId("photo").dataset.limit)) throw new Error("Resize the photo before uploading.");
+      body.append("photo", photo);
+    }
     const result = await api("/api/voice", { method: "POST", body });
     if (revision !== requested) return;
-    populate(result.fields, { audio_ref: result.audio_ref }, "Gemini transcript", result.trace);
+    activeReport = result;
+    const photoNote = byId("photo-observation");
+    photoNote.textContent = result.photo_observation ? `Gemini photo observation: ${result.photo_observation}` : "";
+    photoNote.hidden = !result.photo_observation;
+    choices(byId("report-items"), result.items.length > 1 ? result.items : [],
+      (row, index) => `Review item ${index + 1}${row.fields.sku ? " · " + row.fields.sku : ""}`,
+      (_, index) => showReportItem(result.items[index], index));
+    if (result.items.length) showReportItem(result.items[0], 0);
+    else populate(result.fields, { audio_ref: result.audio_ref }, "Gemini transcript", result.trace);
     revealReview();
   } catch (error) {
     if (revision === requested) {
@@ -233,25 +352,31 @@ async function sendAudio(load, expectedRevision = revision) {
       revealReview();
     }
   }
+  void refreshAudit();
 }
 
 const record = byId("record");
 if (record) {
   let recorder;
   let timeout;
+  let animation;
   const example = byId("live-sample");
-  example.addEventListener("click", async () => {
-    example.disabled = true;
+  async function runClip(button, path) {
+    button.disabled = true;
     try {
       await sendAudio(async () => {
-        const response = await fetch(example.dataset.audio);
+        const response = await fetch(path);
         if (!response.ok) throw new Error("The example audio could not load. Try recording or uploading a clip.");
         return new File([await response.blob()], "receiving-report.mp3", { type: "audio/mpeg" });
       });
     } finally {
-      example.disabled = false;
+      button.disabled = false;
     }
-  });
+  }
+  example.addEventListener("click", () => runClip(example, example.dataset.audio));
+  for (const button of document.querySelectorAll("[data-live-clip]")) {
+    button.addEventListener("click", () => runClip(button, button.dataset.liveClip));
+  }
   byId("audio").addEventListener("change", (event) => {
     const file = event.target.files[0];
     if (file) sendAudio(() => file);
@@ -273,16 +398,38 @@ if (record) {
         return;
       }
       recorder = new MediaRecorder(stream);
+      const timer = byId("record-timer");
+      const level = byId("record-level");
+      const audioContext = globalThis.AudioContext ? new AudioContext() : null;
+      const analyser = audioContext?.createAnalyser();
+      const samples = analyser && new Uint8Array(analyser.fftSize);
+      if (analyser) audioContext.createMediaStreamSource(stream).connect(analyser);
+      const start = performance.now();
+      timer.hidden = false;
+      level.hidden = !analyser;
+      const paint = () => {
+        timer.value = `0:${String(Math.floor((performance.now() - start) / 1000)).padStart(2, "0")}`;
+        if (analyser) {
+          analyser.getByteTimeDomainData(samples);
+          level.value = Math.min(1, samples.reduce((sum, sample) => sum + Math.abs(sample - 128), 0) / samples.length / 32);
+        }
+        animation = requestAnimationFrame(paint);
+      };
       const chunks = [];
       recorder.ondataavailable = (event) => chunks.push(event.data);
       recorder.onstop = () => {
         clearTimeout(timeout);
+        cancelAnimationFrame(animation);
+        timer.hidden = true;
+        level.hidden = true;
+        void audioContext?.close().catch(() => {});
         stream.getTracks().forEach((track) => track.stop());
         record.textContent = "Start recording";
         const type = recorder.mimeType.split(";")[0];
         sendAudio(() => new File(chunks, "warehouse-voice-report", { type }), recording);
       };
       recorder.start();
+      paint();
       record.textContent = "Stop recording";
       timeout = setTimeout(() => {
         if (recorder.state === "recording") recorder.stop();

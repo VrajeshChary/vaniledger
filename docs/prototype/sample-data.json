@@ -3,6 +3,8 @@
     {
       "invoice": "8812",
       "vendor": "Sharma Traders",
+      "po_ref": "SAMPLE-PO-8812",
+      "issued_at": "2026-12-05T09:30:00+05:30",
       "lines": [
         {
           "sku": "RICE-5KG",
@@ -21,12 +23,126 @@
     {
       "invoice": "8840",
       "vendor": "Deccan Supplies",
+      "po_ref": "SAMPLE-PO-8840",
+      "issued_at": "2026-12-04T09:30:00+05:30",
       "lines": [
         {
           "sku": "SOAP-CASE",
           "name": "Bath soap case",
           "batch": "517",
           "ordered": 24
+        }
+      ]
+    },
+    {
+      "invoice": "8841",
+      "vendor": "Kaveri Foods",
+      "po_ref": "SAMPLE-PO-8841",
+      "issued_at": "2026-12-06T09:30:00+05:30",
+      "lines": [
+        {
+          "sku": "ATTA-5KG",
+          "name": "Wheat flour, 5 kg",
+          "batch": "611",
+          "ordered": 42
+        }
+      ]
+    },
+    {
+      "invoice": "8842",
+      "vendor": "Narmada Wholesale",
+      "po_ref": "SAMPLE-PO-8842",
+      "issued_at": "2026-12-06T09:30:00+05:30",
+      "lines": [
+        {
+          "sku": "TEA-500",
+          "name": "Tea, 500 g",
+          "batch": "612",
+          "ordered": 18
+        }
+      ]
+    },
+    {
+      "invoice": "8843",
+      "vendor": "Mahalakshmi Supply",
+      "po_ref": "SAMPLE-PO-8843",
+      "issued_at": "2026-12-06T09:30:00+05:30",
+      "lines": [
+        {
+          "sku": "MILK-1L",
+          "name": "Packaged milk, 1 L",
+          "batch": "613",
+          "ordered": 24
+        }
+      ]
+    },
+    {
+      "invoice": "8844",
+      "vendor": "Godavari Traders",
+      "po_ref": "SAMPLE-PO-8844",
+      "issued_at": "2026-12-06T09:30:00+05:30",
+      "lines": [
+        {
+          "sku": "CLEAN-CASE",
+          "name": "Floor cleaner case",
+          "batch": "614",
+          "ordered": 21
+        }
+      ]
+    },
+    {
+      "invoice": "8845",
+      "vendor": "Konkan Distribution",
+      "po_ref": "SAMPLE-PO-8845",
+      "issued_at": "2026-12-06T09:30:00+05:30",
+      "lines": [
+        {
+          "sku": "SALT-1KG",
+          "name": "Salt, 1 kg",
+          "batch": "615",
+          "ordered": 52
+        }
+      ]
+    },
+    {
+      "invoice": "8846",
+      "vendor": "Vindhya Supply",
+      "po_ref": "SAMPLE-PO-8846",
+      "issued_at": "2026-12-06T09:30:00+05:30",
+      "lines": [
+        {
+          "sku": "DAL-1KG",
+          "name": "Toor dal, 1 kg",
+          "batch": "616",
+          "ordered": 34
+        }
+      ]
+    },
+    {
+      "invoice": "8847",
+      "vendor": "Krishna Foods",
+      "po_ref": "SAMPLE-PO-8847",
+      "issued_at": "2026-12-06T09:30:00+05:30",
+      "lines": [
+        {
+          "sku": "PASTA-500",
+          "name": "Pasta, 500 g",
+          "batch": "617",
+          "ordered": 28
+        }
+      ]
+    },
+    {
+      "invoice": "8848",
+      "vendor": "Malabar Wholesale",
+      "po_ref": "SAMPLE-PO-8848",
+      "issued_at": "2026-12-06T09:30:00+05:30",
+      "lines": [
+        {
+          "sku": "TISSUE-CASE",
+          "name": "Tissue case",
+          "batch": "618",
+          "ordered": 30
         }
       ]
     }
@@ -59,6 +175,102 @@
           "batch": "517",
           "ordered": 24,
           "price": 42000,
+          "gst": 18
+        }
+      }
+    },
+    "8841": {
+      "vendor": "Kaveri Foods",
+      "lines": {
+        "ATTA-5KG": {
+          "name": "Wheat flour, 5 kg",
+          "batch": "611",
+          "ordered": 42,
+          "price": 19500,
+          "gst": 5
+        }
+      }
+    },
+    "8842": {
+      "vendor": "Narmada Wholesale",
+      "lines": {
+        "TEA-500": {
+          "name": "Tea, 500 g",
+          "batch": "612",
+          "ordered": 18,
+          "price": 14200,
+          "gst": 5
+        }
+      }
+    },
+    "8843": {
+      "vendor": "Mahalakshmi Supply",
+      "lines": {
+        "MILK-1L": {
+          "name": "Packaged milk, 1 L",
+          "batch": "613",
+          "ordered": 24,
+          "price": 5800,
+          "gst": 0
+        }
+      }
+    },
+    "8844": {
+      "vendor": "Godavari Traders",
+      "lines": {
+        "CLEAN-CASE": {
+          "name": "Floor cleaner case",
+          "batch": "614",
+          "ordered": 21,
+          "price": 27500,
+          "gst": 18
+        }
+      }
+    },
+    "8845": {
+      "vendor": "Konkan Distribution",
+      "lines": {
+        "SALT-1KG": {
+          "name": "Salt, 1 kg",
+          "batch": "615",
+          "ordered": 52,
+          "price": 1700,
+          "gst": 0
+        }
+      }
+    },
+    "8846": {
+      "vendor": "Vindhya Supply",
+      "lines": {
+        "DAL-1KG": {
+          "name": "Toor dal, 1 kg",
+          "batch": "616",
+          "ordered": 34,
+          "price": 10300,
+          "gst": 5
+        }
+      }
+    },
+    "8847": {
+      "vendor": "Krishna Foods",
+      "lines": {
+        "PASTA-500": {
+          "name": "Pasta, 500 g",
+          "batch": "617",
+          "ordered": 28,
+          "price": 4950,
+          "gst": 12
+        }
+      }
+    },
+    "8848": {
+      "vendor": "Malabar Wholesale",
+      "lines": {
+        "TISSUE-CASE": {
+          "name": "Tissue case",
+          "batch": "618",
+          "ordered": 30,
+          "price": 39000,
           "gst": 18
         }
       }

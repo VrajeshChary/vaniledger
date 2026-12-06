@@ -39,6 +39,7 @@ p { margin: 0; color: var(--muted); }
 .voice-panel span { color: var(--muted); font-size: 13px; }
 .voice-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 5px; }
 .voice-playback { width: min(100%, 320px); height: 40px; }
+#audit-list pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .wave { height: 31px; display: flex; align-items: center; gap: 4px; }
 .wave i { background: #37765c; border-radius: 3px; width: 3px; height: 12px; }
 .wave i:nth-child(2n) { height: 18px; }
@@ -80,6 +81,8 @@ dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .history li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .history li a { color: var(--green); font-weight: 650; }
 .history li > div { display: grid; }
+.history li > .claim-links { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+@media (max-width: 520px) { .history li { align-items: flex-start; flex-direction: column; } }
 .history small { color: var(--muted); }
 @media (max-width: 730px) {
   .shell { width: calc(100% - 26px); }

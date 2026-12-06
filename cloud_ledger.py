@@ -7,7 +7,7 @@ from google.auth.exceptions import GoogleAuthError
 from google.cloud import firestore
 
 from cloud_identity import request_token, workload_credentials
-from ledger import ClaimError, timestamp, validate
+from ledger import ClaimError, timestamp, validate, verify_remaining
 
 
 @lru_cache(maxsize=2)
@@ -22,6 +22,9 @@ class FirestoreLedger:
         self.audience = audience
 
     def reviewer_document(self, reviewer):
+        if not self.audience:
+            client = firestore.Client(project=self.project)
+            return client, client.collection("reviewers").document(reviewer)
         try:
             token = request_token()
         except GoogleAuthError:
@@ -47,7 +50,7 @@ class FirestoreLedger:
         })
         return {**claim, "draft_id": draft_id}
 
-    def commit(self, reviewer, draft_id):
+    def commit(self, reviewer, draft_id, override=False):
         if not re.fullmatch(r"[0-9a-f]{32}", draft_id):
             raise ClaimError("This review has expired. Prepare another draft.", 404)
         client, document = self.reviewer_document(reviewer)
@@ -60,18 +63,25 @@ class FirestoreLedger:
                 raise ClaimError("This review has expired. Prepare another draft.", 404)
             claim = draft["claim"]
             claim_key = f"{reviewer}/{claim['invoice']}/{claim['sku']}"
-            claim_id = hashlib.sha256(claim_key.encode()).hexdigest()[:32]
-            claim_ref = document.collection("claims").document(claim_id)
-            existing = claim_ref.get(transaction=transaction).to_dict()
-            if existing:
-                if existing["draft_id"] == draft_id:
-                    return claim_id
-                raise ClaimError("A claim for this invoice line is already in your ledger.", 409)
+            line_id = hashlib.sha256(claim_key.encode()).hexdigest()[:32]
+            base_ref = document.collection("claims").document(line_id)
+            base = base_ref.get(transaction=transaction).to_dict()
+            followup_ref = document.collection("claims").document(draft_id)
+            if base and base["draft_id"] == draft_id:
+                return line_id
+            if followup_ref.get(transaction=transaction).exists:
+                return draft_id
+            balance_ref = document.collection("line_balances").document(line_id)
+            balance = balance_ref.get(transaction=transaction).to_dict()
+            previous = balance["quantity"] if balance else base["claim"]["quantity"] if base else 0
+            verify_remaining(claim["quantity"], claim["ordered"], previous, override)
+            claim_ref = followup_ref if previous else base_ref
+            transaction.set(balance_ref, {"quantity": previous + claim["quantity"]})
             transaction.create(claim_ref, {
                 "claim": claim, "evidence": draft["evidence"],
                 "draft_id": draft_id, "committed_at": timestamp(),
             })
-            return claim_id
+            return claim_ref.id
 
         return confirm(client.transaction())
 
@@ -93,3 +103,30 @@ class FirestoreLedger:
                 "claim": entry["claim"], "evidence": entry["evidence"],
             })
         return result
+
+    def ready(self, reviewer):
+        _, document = self.reviewer_document(reviewer)
+        list(document.collection("claims").limit(1).stream(timeout=4))
+
+    def record_audit(self, reviewer, event):
+        _, document = self.reviewer_document(reviewer)
+        document.collection("audit").document(event["id"]).create(event, timeout=4)
+
+    def consume_voice(self, reviewer, window, limit):
+        client, document = self.reviewer_document(reviewer)
+        limit_ref = document.collection("limits").document("voice")
+
+        @firestore.transactional
+        def consume(transaction):
+            current = limit_ref.get(transaction=transaction).to_dict() or {}
+            used = current.get("used", 0) if current.get("window") == window else 0
+            if used >= limit:
+                raise ClaimError("Voice limit reached. Retry shortly or enter the claim manually.", 429, "voice_limit")
+            transaction.set(limit_ref, {"window": window, "used": used + 1})
+
+        consume(client.transaction())
+
+    def read_audit(self, reviewer):
+        _, document = self.reviewer_document(reviewer)
+        events = document.collection("audit").order_by("timestamp", direction=firestore.Query.DESCENDING).limit(50)
+        return [event.to_dict() for event in events.stream(timeout=4)]

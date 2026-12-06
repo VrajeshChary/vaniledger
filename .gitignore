@@ -2,6 +2,9 @@ __pycache__/
 .pytest_cache/
 .env
 .env.*
+!.env.example
+.ruff_cache/
+.mypy_cache/
 .venv/
 .vercel/
 instance/

@@ -1,0 +1,12 @@
+.git
+.gcloudignore
+.env*
+.vercel
+.ruff_cache
+.mypy_cache
+.pytest_cache
+__pycache__
+instance
+*.sqlite3
+docs
+tests

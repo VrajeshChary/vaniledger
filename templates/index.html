@@ -34,7 +34,10 @@
               <button type="button" id="record">Start recording</button>
             </div>
             <audio class="voice-playback" controls preload="none" aria-label="Listen to the example recording" src="{{ url_for('static', filename='receiving-report.mp3') }}"></audio>
-            <label class="upload">Upload audio <span>Up to 4 MB</span><input id="audio" type="file" accept="audio/*"></label>
+            <output id="record-timer" hidden>0:00</output>
+            <meter id="record-level" min="0" max="1" value="0" aria-label="Microphone level" hidden></meter>
+            <label class="upload">Optional damage photo <span>JPEG or PNG</span><input id="photo" type="file" accept="image/jpeg,image/png" data-limit="{{ photo_limit }}"></label>
+            <label class="upload">Upload audio <span>Up to {{ audio_limit // 1048576 }} MB</span><input id="audio" type="file" accept="audio/*" data-limit="{{ audio_limit }}"></label>
             {% endif %}
           </div>
           <div class="sample-buttons" aria-label="Prepared examples">
@@ -42,7 +45,22 @@
             <button type="button" data-sample="shortage">Load short shipment</button>
             <button type="button" data-sample="overflow">Load quantity overflow</button>
           </div>
+          {% if live %}
+          <details class="voice-trace" id="live-clips">
+            <summary>Live demo test clips</summary>
+            <div class="sample-buttons">
+              <button type="button" data-live-clip="{{ url_for('static', filename='demo-multi.mp3') }}">Two items</button>
+              <button type="button" data-live-clip="{{ url_for('static', filename='demo-overflow.mp3') }}">Quantity overflow</button>
+              <button type="button" data-live-clip="{{ url_for('static', filename='demo-ambiguous.mp3') }}">Ambiguous item</button>
+              <button type="button" data-live-clip="{{ url_for('static', filename='demo-instructions.mp3') }}">Instruction-like report</button>
+            </div>
+            <p>To see the duplicate warning, approve the same invoice line again with a new draft.</p>
+          </details>
+          {% endif %}
           <p id="transcript" class="transcript" hidden></p>
+          <p id="photo-observation" class="transcript" hidden></p>
+          <div id="report-items" class="sample-buttons" aria-label="Report items" hidden></div>
+          <div id="candidate-lines" class="sample-buttons" aria-label="Suggested purchase-order lines" hidden></div>
           <details id="voice-trace" class="voice-trace" hidden>
             <summary>Gemini tool activity</summary>
             <dl>
@@ -55,6 +73,7 @@
         </section>
         <section class="card">
           <div class="card-header"><h2>Purchase-order match</h2></div>
+          <p id="claim-window" aria-live="polite" hidden></p>
           <form id="claim-form">
             <div class="fields">
               <label>Supplier invoice<select id="invoice" name="invoice" required><option value="">Select invoice</option></select></label>
@@ -69,6 +88,7 @@
       <section class="card review" aria-labelledby="review-title">
         <div class="card-header"><h2 id="review-title">Claim review</h2></div>
         <div id="status" class="status" role="status" aria-live="polite">Load a sample or enter a discrepancy to begin.</div>
+        <p id="network-status" role="status" hidden>You’re offline. Reconnect to verify or confirm a claim.</p>
         <div id="review-body" hidden>
           <div class="claim-label"><strong id="item-name"></strong><span id="item-details"></span></div>
           <dl id="breakdown"></dl>
@@ -83,6 +103,14 @@
       <p id="empty-ledger">Confirmed claims appear here for this browser session.</p>
       <ul id="history" class="history"></ul>
     </section>
+    <section class="card ledger">
+      <details><summary>Open purchase orders</summary><ul id="order-list"></ul></details>
+    </section>
+    {% if live %}
+    <section class="card ledger">
+      <details id="audit-panel"><summary>Agent and guardrail trace</summary><ul id="audit-list"></ul></details>
+    </section>
+    {% endif %}
   </main>
 </body>
 </html>

@@ -29,14 +29,18 @@
             <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
             <strong>Try a sample voice report</strong>
             <span>This browser-only sample uses preloaded transcripts and synthetic orders.</span>
-            
+
           </div>
           <div class="sample-buttons" aria-label="Prepared examples">
             <button type="button" data-sample="damage">Load 4 damaged boxes</button>
             <button type="button" data-sample="shortage">Load short shipment</button>
             <button type="button" data-sample="overflow">Load quantity overflow</button>
           </div>
+
           <p id="transcript" class="transcript" hidden></p>
+          <p id="photo-observation" class="transcript" hidden></p>
+          <div id="report-items" class="sample-buttons" aria-label="Report items" hidden></div>
+          <div id="candidate-lines" class="sample-buttons" aria-label="Suggested purchase-order lines" hidden></div>
           <details id="voice-trace" class="voice-trace" hidden>
             <summary>Gemini tool activity</summary>
             <dl>
@@ -49,6 +53,7 @@
         </section>
         <section class="card">
           <div class="card-header"><h2>Purchase-order match</h2></div>
+          <p id="claim-window" aria-live="polite" hidden></p>
           <form id="claim-form">
             <div class="fields">
               <label>Supplier invoice<select id="invoice" name="invoice" required><option value="">Select invoice</option></select></label>
@@ -63,6 +68,7 @@
       <section class="card review" aria-labelledby="review-title">
         <div class="card-header"><h2 id="review-title">Claim review</h2></div>
         <div id="status" class="status" role="status" aria-live="polite">Load a sample or enter a discrepancy to begin.</div>
+        <p id="network-status" role="status" hidden>You’re offline. Reconnect to verify or confirm a claim.</p>
         <div id="review-body" hidden>
           <div class="claim-label"><strong id="item-name"></strong><span id="item-details"></span></div>
           <dl id="breakdown"></dl>
@@ -77,6 +83,10 @@
       <p id="empty-ledger">Confirmed claims appear here for this browser session.</p>
       <ul id="history" class="history"></ul>
     </section>
+    <section class="card ledger">
+      <details><summary>Open purchase orders</summary><ul id="order-list"></ul></details>
+    </section>
+
   </main>
 </body>
 </html>

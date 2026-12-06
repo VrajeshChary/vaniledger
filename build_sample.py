@@ -19,7 +19,7 @@ html = html.replace("Preloaded transcripts exercise the same ledger checks.",
 html = html.replace('<span class="mode">Sample workspace</span>', '<span class="mode">Browser sample</span>')
 html = html.replace('<p class="eyebrow">WAREHOUSE OPERATIONS</p>',
                     '<p class="eyebrow"><a href="../">View the live Gemini walkthrough</a></p>')
-(output / "index.html").write_text(html, encoding="utf-8")
+(output / "index.html").write_text("\n".join(line.rstrip() for line in html.splitlines()) + "\n", encoding="utf-8")
 (output / "sample-data.json").write_text(json.dumps({
     "orders": [lookup_po(invoice)[0] for invoice in ORDERS], "catalog": ORDERS, "samples": SAMPLES,
 }, indent=2), encoding="utf-8")
