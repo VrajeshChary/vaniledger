@@ -106,7 +106,7 @@ Each application-handled POST produces a correlation ID and an audit event with 
 | Concurrent follow-ups | Atomic cumulative quantity limit |
 | Model-supplied price, tax or approval | Server catalog and separate human confirmation |
 | Unreadable or silent WAV, wrong media signature, oversized upload | Reject before inference |
-| Provider rate limit or timeout | Bounded retries for 429; manual review remains available |
+| Provider rate limit or timeout | Bounded retries for 429 and transient gateway errors; manual review remains available |
 | PDF failure after commit | Keep the committed claim and offer CSV or PDF retry |
 
 ## Tests

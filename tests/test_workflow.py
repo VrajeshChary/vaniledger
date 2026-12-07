@@ -342,17 +342,18 @@ def test_csv_and_pdf_failure_leave_saved_claim(app, monkeypatch):
     assert len(client.get("/api/claims").json) == 1 and client.get(csv_url).status_code == 200
 
 
-def test_voice_provider_retry_and_timeout(app, monkeypatch):
+@pytest.mark.parametrize(("upstream_status", "response_status"), [(429, 429), (503, 503)])
+def test_voice_provider_retry_and_timeout(app, monkeypatch, upstream_status, response_status):
     class Busy:
         ok = False
-        status_code = 429
+        status_code = upstream_status
 
     calls = []
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setattr(voice, "sleep", calls.append)
     monkeypatch.setattr(voice.requests, "post", lambda *_args, **_kwargs: Busy())
     client = app.test_client()
-    assert client.post("/api/voice", data={"audio": (audio_fixture(), "report.wav")}).status_code == 429
+    assert client.post("/api/voice", data={"audio": (audio_fixture(), "report.wav")}).status_code == response_status
     assert calls == [0.25, 0.5]
 
     def timeout(*_args, **_kwargs):

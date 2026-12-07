@@ -149,12 +149,14 @@ def generate(contents, tool):
             "toolConfig": {"functionCallingConfig": {"mode": "ANY"}},
             },
         )
-        if getattr(response, "status_code", None) != 429 or delay is None:
+        if getattr(response, "status_code", None) not in (429, 502, 503, 504) or delay is None:
             break
         sleep(delay)
     if not response.ok:
         if response.status_code == 429:
             raise ClaimError("Gemini is busy. Retry shortly or enter the claim manually.", 429)
+        if response.status_code in (502, 503, 504):
+            raise ClaimError("Gemini is temporarily unavailable. Retry shortly or enter the claim manually.", 503)
         raise ClaimError(f"Gemini returned HTTP {response.status_code}. Try the sample or retry later.", 502)
     try:
         content = response.json()["candidates"][0]["content"]

@@ -47,6 +47,7 @@ def test_review_states_exports_and_offline(tmp_path, monkeypatch):
                 page.get_by_role("link", name="Accounting CSV").click()
             assert "OIL-1L" in downloaded.value.path().read_text(encoding="utf-8-sig")
             page.get_by_role("button", name="Load quantity overflow").click()
+            expect(page.locator("#quantity")).to_have_value("60")
             page.get_by_role("button", name="Verify and review").click()
             expect(page.locator("#status")).to_have_class("status error")
             page.get_by_text("Agent and guardrail trace").click()

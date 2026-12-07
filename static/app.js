@@ -3,6 +3,7 @@ const form = byId("claim-form");
 const invoice = byId("invoice");
 const line = byId("line");
 const confirm = byId("confirm");
+const verify = byId("review-button");
 const download = byId("download");
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 const sourceLabels = { gemini_audio: "Gemini audio", sample: "Prepared example", manual: "Manual entry" };
@@ -13,6 +14,12 @@ let source = {};
 let revision = 0;
 let overridePending = false;
 let activeReport = null;
+let inputPending = 0;
+let reviewPending = false;
+
+function updateVerifyButton() {
+  verify.disabled = inputPending > 0 || reviewPending;
+}
 
 function describeCorrections(fields) {
   const labels = fields?.map((field) => amendmentLabels[field]).filter(Boolean);
@@ -141,10 +148,11 @@ byId("quantity").addEventListener("input", () => {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (inputPending || reviewPending) return;
   clearReview();
   const submittedRevision = revision;
-  const button = byId("review-button");
-  button.disabled = true;
+  reviewPending = true;
+  updateVerifyButton();
   const selected = orders.find((order) => order.invoice === invoice.value);
   const item = selected?.lines.find((record) => record.sku === line.value);
   try {
@@ -187,7 +195,8 @@ form.addEventListener("submit", async (event) => {
       revealReview();
     }
   } finally {
-    button.disabled = false;
+    reviewPending = false;
+    updateVerifyButton();
     void refreshAudit();
   }
 });
@@ -304,6 +313,8 @@ auditPanel?.addEventListener("toggle", refreshAudit);
 document.querySelectorAll("[data-sample]").forEach((button) => button.addEventListener("click", async () => {
   clearReview();
   const requested = revision;
+  inputPending += 1;
+  updateVerifyButton();
   try {
     await ready;
     const key = button.dataset.sample;
@@ -314,6 +325,9 @@ document.querySelectorAll("[data-sample]").forEach((button) => button.addEventLi
     }
   } catch (error) {
     if (revision === requested) status(error.message, "error");
+  } finally {
+    inputPending -= 1;
+    updateVerifyButton();
   }
 }));
 
@@ -322,6 +336,8 @@ async function sendAudio(load, expectedRevision = revision) {
   clearReview();
   for (const id of ["report-items", "candidate-lines", "photo-observation"]) byId(id).hidden = true;
   const requested = revision;
+  inputPending += 1;
+  updateVerifyButton();
   status("Gemini is extracting the report and looking up the purchase order.");
   try {
     const [, file] = await Promise.all([ready, load()]);
@@ -352,6 +368,9 @@ async function sendAudio(load, expectedRevision = revision) {
       status(error.message, "error");
       revealReview();
     }
+  } finally {
+    inputPending -= 1;
+    updateVerifyButton();
   }
   void refreshAudit();
 }
