@@ -1,10 +1,54 @@
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
+from types import SimpleNamespace
 
 import pytest
+import requests
 
 from app import SAMPLES, create_app
 import voice
+
+
+@pytest.mark.parametrize("first", [503, 502, requests.ReadTimeout()])
+def test_voice_recovers_from_transient_provider_failure(monkeypatch, first):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("VERTEX_PROJECT", raising=False)
+    steps = iter([first, 200])
+    delays = []
+
+    def post(*_args, **kwargs):
+        assert kwargs["timeout"] == (3, 10)
+        result = next(steps)
+        if isinstance(result, Exception):
+            raise result
+        return SimpleNamespace(ok=result == 200, status_code=result, json=lambda: {
+            "candidates": [{"content": {"parts": [{"functionCall": {"name": "lookup_po", "args": {}}}]}}],
+        })
+
+    monkeypatch.setattr(voice.requests, "post", post)
+    monkeypatch.setattr(voice, "sleep", delays.append)
+    assert voice.generate([], voice.LOOKUP)[1]["name"] == "lookup_po"
+    assert delays == [0.4]
+
+
+@pytest.mark.parametrize(("status", "expected", "backoff"), [(503, 503, [0.4, 1.2]), (400, 502, [])])
+def test_voice_stops_after_retry_limit_or_nonretryable_error(monkeypatch, status, expected, backoff):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("VERTEX_PROJECT", raising=False)
+    calls = []
+    delays = []
+
+    def post(*_args, **_kwargs):
+        calls.append(status)
+        return SimpleNamespace(ok=False, status_code=status)
+
+    monkeypatch.setattr(voice.requests, "post", post)
+    monkeypatch.setattr(voice, "sleep", delays.append)
+    with pytest.raises(voice.ClaimError) as error:
+        voice.generate([], voice.LOOKUP)
+    assert error.value.status == expected
+    assert len(calls) == 1 + len(backoff)
+    assert delays == backoff
 
 
 @pytest.fixture
